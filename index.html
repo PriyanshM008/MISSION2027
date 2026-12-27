@@ -179,11 +179,13 @@ function lockCard(){
 }
 // Face ID: the phone checks the face; the app only keeps the id of the passkey it made.
 const FACE='trade-face';
-let canFace=false;
+let canFace=null,noFace=false;
+if(!window.PublicKeyCredential)canFace=false;
 window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{canFace=v;render()}).catch(()=>{});
 const faceId=()=>{try{return localStorage.getItem(FACE)}catch(e){return null}};
 const rand=()=>crypto.getRandomValues(new Uint8Array(32));
 document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-noface]')){noFace=true;lockMsg='';render();return}
  const b=e.target.closest('[data-face]');if(!b)return;
  try{
   if(b.dataset.face==='add'){
@@ -213,7 +215,8 @@ addEventListener('hashchange',e=>{if(e.oldURL.includes('#trading')&&!location.ha
 document.addEventListener('visibilitychange',()=>{if(document.hidden){unlocked=false;lockMsg='';render()}});
 function render(){
  draw();
- if(unlocked&&canFace&&!faceId()&&location.hash.startsWith('#trading'))$('app').querySelector('h1')?.insertAdjacentHTML('afterend',`<div class="card"><button type="button" data-face="add">Turn on Face ID</button><p role="status">${lockMsg}</p></div>`);
+ const h=location.hash,bubble=['','#reminders'].includes(h)&&openBub==='trading',at=h.startsWith('#trading')?$('app').querySelector('h1'):bubble?$('app').querySelector('.bubbles'):null;
+ if(unlocked&&!faceId()&&!noFace&&canFace!==null)at?.insertAdjacentHTML('afterend',canFace?`<div class="card"><h2>Use Face ID to open Trading?</h2><div class="row"><button type="button" data-face="add">Yes, use Face ID</button><button type="button" data-noface>Not now</button></div><p role="status">${lockMsg}</p></div>`:'<p class="hint">Face ID is not available in this app on this phone.</p>');
 }
 function draw(){
  const hash=location.hash.slice(1)||'reminders',detail=hash.startsWith('trading-'),acct={'trading-regular':'a','trading-consistency':'b'}[hash],page=detail?'trading':hash,k=key(sel),app=$('app');
