@@ -170,12 +170,12 @@ const note=(field,title,hint,k)=>`<div class="card"><h2>${title}</h2><textarea d
 const colors={spend:'#0e7490',progress:'#4f46e5',reminders:'#d9622b',profile:'#3a9d6e',trading:'#0f8a6d',office:'#4f46e5',fitness:'#d9480f'};
 // Trading lock: a privacy screen for this device. Only a fingerprint of the password is kept, outside the backup code.
 let unlocked=false,lockMsg='';
-const LOCK='trade-lock';
+const LOCK='trade-pin';
 const lockHash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mission2027:'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function lockCard(){
  let set=false;try{set=!!localStorage.getItem(LOCK)}catch(e){}
- const box=(n,l)=>`<input class="grow" type="password" name="${n}" placeholder="${l}" aria-label="${l}" autocomplete="off" required>`;
- return `<div class="card"><h2>🔒 ${set?'Trading is locked':'Set a trading password'}</h2><form class="row" data-lock>${box('p',set?'Password':'New password')}${set?'':box('q','Type it again')}<button>${set?'Unlock':'Save'}</button></form>${set&&canFace&&faceId()?'<button type="button" data-face="use">Unlock with Face ID</button>':''}<p role="status">${lockMsg}</p></div>`;
+ const box=(n,l)=>`<input class="grow" type="password" inputmode="numeric" maxlength="4" name="${n}" placeholder="${l}" aria-label="${l}" autocomplete="off" required>`;
+ return `<div class="card"><h2>🔒 ${set?'Trading is locked':'Set a 4-digit PIN'}</h2><form class="row" data-lock>${box('p',set?'PIN':'New PIN')}${set?'':box('q','Type it again')}<button>${set?'Unlock':'Save'}</button></form>${set&&canFace&&faceId()?'<button type="button" data-face="use">Unlock with Face ID</button>':''}<p role="status">${lockMsg}</p></div>`;
 }
 // Face ID: the phone checks the face; the app only keeps the id of the passkey it made.
 const FACE='trade-face';
@@ -194,17 +194,17 @@ document.addEventListener('click',async e=>{
    if(!(new Uint8Array(c.response.authenticatorData)[32]&4))throw 0;
    unlocked=true;lockMsg='';
   }
- }catch(x){lockMsg=b.dataset.face==='add'?'Face ID was not turned on.':'Face ID did not work. Use your password.'}
+ }catch(x){lockMsg=b.dataset.face==='add'?'Face ID was not turned on.':'Face ID did not work. Use your PIN.'}
  render();
 });
 document.addEventListener('submit',async e=>{
  const f=e.target;if(f.dataset.lock===undefined)return;
  e.preventDefault();const p=f.elements.p.value,q=f.elements.q;
  let saved='';try{saved=localStorage.getItem(LOCK)||''}catch(x){}
- if(!saved&&p.length<4)lockMsg='Use at least 4 characters.';
- else if(!saved&&p!==q.value)lockMsg='The two passwords do not match.';
+ if(!/^\d{4}$/.test(p))lockMsg='Enter 4 numbers.';
+ else if(!saved&&p!==q.value)lockMsg='The two PINs do not match.';
  else{const h=await lockHash(p);
-  if(saved&&h!==saved)lockMsg='Wrong password.';
+  if(saved&&h!==saved)lockMsg='Wrong PIN.';
   else{if(!saved)try{localStorage.setItem(LOCK,h)}catch(x){}unlocked=true;lockMsg=''}}
  render();
 });
