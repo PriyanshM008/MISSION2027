@@ -129,6 +129,7 @@ button.ex.now .nm{animation:strike .45s ease-out}
 @keyframes strike{from{background-size:0 2px}to{background-size:100% 2px}}
 .exw{border-top:1px solid var(--line);padding-bottom:.5rem}.exw button.ex{border-top:0}
 input[hidden]{display:none!important}
+.file{display:block;margin:.6rem 0}.file input{display:block;margin-top:.4rem;width:100%}
 </style></head><body><div id="bg" aria-hidden="true"><i style="--b:#818cf866;top:-20vmax;left:-25vmax"></i><i style="--b:#f472b655;top:30vh;right:-35vmax;animation-delay:-5s"></i><i style="--b:#2dd4bf55;bottom:-30vmax;left:-20vmax;animation-delay:-9s"></i></div><main id="app"></main><nav aria-label="Sections">
 <a href="#reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Reminders</a>
 <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Progress</a>
@@ -221,10 +222,10 @@ function render(){
   const pick=(c,attr)=>`<select ${attr} aria-label="Category">${CATS.map(o=>`<option ${o===c?'selected':''}>${o}</option>`).join('')}</select>`;
   h+=`<div class="row">${['Company','Personal'].map(w=>`<button class="tab ${w===who?'on':''}" data-who="${w}" aria-pressed="${w===who}">${w} expense</button>`).join('')}</div>`;
   h+=`<div class="card"><div class="row" style="margin:0"><button data-m="-1" aria-label="Previous month">‹</button><h2 class="grow" style="margin:0;text-align:center">${month.toLocaleDateString('en',{month:'long',year:'numeric'})}</h2><button data-m="1" aria-label="Next month">›</button></div><b style="display:block;font-size:2.2rem;margin:.5rem 0">${aed(sum())}</b>${CATS.map(c=>`<div class="row"><span class="grow">${ICONS[c]} ${c}</span><b>${aed(sum(c))}</b></div>`).join('')}</div>`;
-  h+=`<div class="card"><h2>Add ${who.toLowerCase()} expense</h2><form class="row" data-add="spend"><input type="hidden" name="w" value="${who}">${pick('Food','name="c"')}<input class="grow" type="number" name="a" min="0.01" step="any" placeholder="AED" aria-label="Amount in AED" required>${who==='Company'?'<input class="grow" name="o" placeholder="Outlet code audited" aria-label="Outlet code audited" autocapitalize="characters" autocomplete="off">':''}<input type="date" name="d" value="${iso(key(new Date()))}" aria-label="Date" required><button>Add</button></form></div>`;
+  h+=`<div class="card"><h2>Add ${who.toLowerCase()} expense</h2><form class="row" data-add="spend"><input type="hidden" name="w" value="${who}">${pick('Food','name="c"')}<input class="grow" type="number" name="a" min="0.01" step="any" placeholder="AED" aria-label="Amount in AED" required>${who==='Company'?'<input class="grow" name="o" placeholder="Outlet code audited" aria-label="Outlet code audited" autocapitalize="characters" autocomplete="off"><input class="grow" name="t" placeholder="Details, e.g. Parking CIN-KTB" aria-label="Details" hidden disabled>':''}<input type="date" name="d" value="${iso(key(new Date()))}" aria-label="Date" required><button>Add</button></form></div>`;
   if(who==='Company'){const au=list.map(([x])=>x).filter(x=>x.c==='Food'&&x.o).sort((a,b)=>a.d.localeCompare(b.d));
    h+=`<div class="card"><h2>Outlets audited this month (${au.length})</h2>${au.map(x=>`<div class="row"><span class="grow"><b>${esc(x.o)}</b><p>${esc(x.d)}</p></span><b>${aed(+x.a||0)}</b></div>`).join('')||'<p>Add a food expense with an outlet code.</p>'}</div>`}
-  h+=`<div class="card"><h2>${who} this month</h2>${list.map(([x,i])=>`<div class="row"><span class="grow">${ICONS[x.c]||''} ${esc(x.m||x.c)}${x.o?' · '+esc(x.o):''}<p>${esc(x.d)}</p></span><b>${aed(+x.a||0)}</b><button data-del="spend:${i}" aria-label="Remove">×</button></div>`).join('')||'<p>Nothing recorded yet.</p>'}</div>`;
+  h+=`<div class="card"><h2>${who} this month</h2>${list.map(([x,i])=>`<div class="row"><span class="grow">${ICONS[x.c]||''} ${esc(x.m||x.c)}${x.o||x.t?' · '+esc(x.o||x.t):''}<p>${esc(x.d)}</p></span><b>${aed(+x.a||0)}</b><button data-del="spend:${i}" aria-label="Remove">×</button></div>`).join('')||'<p>Nothing recorded yet.</p>'}</div>`;
  }
  if(page==='reminders'){
   const a=alerts(),list=l=>l.map(t=>[t,S.work.indexOf(t)]);
@@ -237,6 +238,7 @@ function render(){
   h+='<div class="bubbles">'+[['trading','Trading','🤑',a.trade.length,a.trade.length?a.trade.length+' pending':a.n<1?'Starts Jan 1':'All clear'],['fitness','Fitness','🏋️',a.gym?1:0,PLAN[new Date().getDay()]],['office','Office','👨🏻‍💼',a.due.length,a.due.length?a.due.length+' due':'All clear'],['spend','Expense','💸',1,paid.length?sum+' today':'Add payments']].map(([id,name,em,n,sub],i)=>`<div class="slot s${i}"><button class="bubble" data-bub="${id}" aria-expanded="${openBub===id}" style="--c:${colors[id]}"><span aria-hidden="true">${em}</span><b>${name}</b><small>${sub}</small></button>${n?[0,1,2,3].map(j=>`<i class="emo e${j}" aria-hidden="true">${em}</i>`).join(''):''}</div>`).join('')+'</div>'+(cards[openBub]||'<p class="hint">Tap a bubble to see the details.</p>');
  }
  if(page==='profile')h+=`<div class="card"><h2>Your details</h2>${[['name','Name'],['goal','My 60-day goal']].map(([f,l])=>`<p>${l}</p><div class="row"><input class="grow" data-p="${f}" value="${esc(S.me?.[f])}" aria-label="${l}"></div>`).join('')}</div>`;
+ if(page==='office')h+=claimCard();
  badge();
  if(page==='profile')h+=`<div class="card"><h2>Back up my data</h2><p>Copy this and save it in Notes.</p><button class="send" data-copy>Copy my data</button><textarea id="out" readonly aria-label="My backup" hidden></textarea></div><div class="card"><h2>Restore my data</h2><p>This replaces everything in this app.</p><textarea id="in" placeholder="Paste your backup here" aria-label="Paste your backup here"></textarea><button class="send" data-restore>Restore</button></div><p id="bk" role="status"></p>`;
  app.innerHTML=h+(failed?'<p>Saving is not working on this device.</p>':'');
@@ -265,6 +267,79 @@ const BLOCKS=[{
  {'Chest and triceps':[['Incline barbell press','4 × 6–8'],['Flat dumbbell press','3 × 8–10'],['Weighted or assisted dips','3 × 8–10'],['Pec deck','3 × 12–15'],['Skull crushers','3 × 10–12'],['Straight bar pushdown','3 × 10–12'],['Single-arm cable extension','2 × 12–15']],'Back and biceps':[['Pull-ups or assisted pull-ups','4 × 6–8'],['Chest-supported row','3 × 8–10'],['Close-grip pulldown','3 × 10–12'],['Straight-arm pulldown','3 × 12–15'],['EZ bar curl','3 × 8–10'],['Preacher curl','3 × 10–12'],['Cable curl','2 × 12–15']],'Shoulders and legs':[['Hack squat or front squat','4 × 8–10'],['Hip thrust','3 × 8–10'],['Walking lunge','3 × 10 each leg'],['Barbell overhead press','4 × 6–8'],['Cable lateral raise','3 × 12–15'],['Leg extension','3 × 12–15'],['Reverse pec deck','2 × 12–15'],['Seated calf raise','3 × 15']]},
  {'Chest and triceps':[['Dumbbell bench press','4 × 8–10'],['Incline machine press','3 × 8–10'],['Smith machine flat press','3 × 10–12'],['Low-to-high cable fly','3 × 12–15'],['Close-grip bench press','3 × 8–10'],['Rope overhead extension','3 × 10–12'],['Bench dips','2 × 10–15']],'Back and biceps':[['Wide-grip pulldown','4 × 8–10'],['T-bar row','3 × 8–10'],['One-arm dumbbell row','3 × 10 each arm'],['Back extension','3 × 12–15'],['Dumbbell curl','3 × 8–10'],['Cable rope hammer curl','3 × 10–12'],['Concentration curl','2 × 12']],'Shoulders and legs':[['Squat','4 × 6–8'],['Romanian deadlift','3 × 8–10'],['Bulgarian split squat','3 × 8–10 each leg'],['Arnold press','4 × 8–10'],['Dumbbell lateral raise','3 × 12–15'],['Seated leg curl','3 × 10–12'],['Face pull','2 × 12–15'],['Standing calf raise','3 × 15']]}];
 const STEPS=['Week 1: find a weight you can control at the low end of the reps.','Week 2: same weight, add 1 rep to each set.','Week 3: where you hit the top of the reps, add 2.5 kg (5 kg on leg lifts).','Week 4 on: add 1 more rep or a little more weight, keeping good form.'];
+// Reimbursement sheet: fills the user's own blank form, which is kept on this device only.
+const TPL='claim-tpl';let claimFile=null,claimMsg='';
+const claimRows=ym=>S.spend.filter(x=>x.w==='Company'&&x.d.startsWith(ym)).sort((a,b)=>a.d.localeCompare(b.d));
+const claimText=x=>x.c==='Food'?'Food'+(x.o?' '+x.o:''):x.c==='Fuel'?'Fuel Expense':x.t||x.c;
+function claimCard(){
+ const ym=iso(key(month)).slice(0,7),n=claimRows(ym).length,name=month.toLocaleDateString('en',{month:'long',year:'numeric'});
+ let has=false;try{has=!!localStorage.getItem(TPL)}catch(e){}
+ return `<div class="card"><h2>Reimbursement sheet</h2><p>${name}: ${n} company ${n===1?'expense':'expenses'}.</p>${has?`<button class="send" data-claim>Make ${name} claim sheet</button>${claimFile&&claimFile.ym===ym?'<button class="send" data-share>Save or share the sheet</button>':''}<label class="file">Change blank form<input type="file" data-tpl accept=".xlsx"></label>`:'<label class="file">First, add your blank claim form (Claim template.xlsx), one time only<input type="file" data-tpl accept=".xlsx"></label>'}<p role="status">${claimMsg}</p></div>`;
+}
+async function unzip(u){
+ const v=new DataView(u.buffer),out=[];let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+ if(e<0)throw new Error('zip');
+ for(let i=0,p=v.getUint32(e+16,true);i<v.getUint16(e+10,true);i++){
+  const how=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(u.subarray(p+46,p+46+n)),start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);
+  let data=u.subarray(start,start+size);
+  if(how===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  out.push([name,data]);p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+ }
+ return out;
+}
+function zip(files){
+ const crc=d=>{let c=~0;for(const b of d){c^=b;for(let k=0;k<8;k++)c=c>>>1^(0xedb88320&-(c&1))}return ~c>>>0};
+ const head=(len,fill)=>{const b=new Uint8Array(len);fill(new DataView(b.buffer));return b};
+ const body=[],dir=[];let at=0,dl=0;
+ for(const [name,d] of files){
+  const n=new TextEncoder().encode(name),c=crc(d);
+  body.push(head(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(12,33,true);v.setUint32(14,c,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true)}),n,d);
+  dir.push(head(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(14,33,true);v.setUint32(16,c,true);v.setUint32(20,d.length,true);v.setUint32(24,d.length,true);v.setUint16(28,n.length,true);v.setUint32(42,at,true)}),n);
+  at+=30+n.length+d.length;dl+=46+n.length;
+ }
+ return [...body,...dir,head(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,dl,true);v.setUint32(16,at,true)})];
+}
+const readTpl=()=>Uint8Array.from(atob(localStorage.getItem(TPL)),c=>c.charCodeAt(0));
+async function makeClaim(){
+ const ym=iso(key(month)).slice(0,7),rows=claimRows(ym),[y,m]=ym.split('-').map(Number);
+ if(!rows.length){claimMsg='No company expenses in this month yet.';return}
+ if(rows.length>90){claimMsg='More than 90 lines. Tell Claude to make the form longer.';return}
+ const files=await unzip(readTpl()),sheet=files.find(f=>f[0]==='xl/worksheets/sheet1.xml');
+ const doc=new DOMParser().parseFromString(new TextDecoder().decode(sheet[1]),'application/xml'),ns=doc.documentElement.namespaceURI;
+ const cells={};for(const c of doc.getElementsByTagNameNS(ns,'c'))cells[c.getAttribute('r')]=c;
+ const add=(to,tag,text)=>{const el=doc.createElementNS(ns,tag);if(text!==undefined)el.textContent=text;to.appendChild(el);return el};
+ const put=(ref,val)=>{const c=cells[ref];c.textContent='';c.removeAttribute('t');if(typeof val==='number')add(c,'v',val);else{c.setAttribute('t','inlineStr');add(add(c,'is'),'t',val)}};
+ const two=n=>String(n).padStart(2,'0');
+ put('B8','01/'+two(m)+'/'+y);put('C8',two(new Date(y,m,0).getDate())+'/'+two(m)+'/'+y);
+ let total=0;
+ rows.forEach((x,i)=>{const r=13+i,a=Math.round(x.a*100)/100,[yy,mm,dd]=iso(x.d).split('-').map(Number);total+=a;
+  put('A'+r,Date.UTC(yy,mm-1,dd)/864e5+25569);put('B'+r,claimText(x));put('E'+r,a);put('G'+r,a)});
+ cells.G103.getElementsByTagNameNS(ns,'v')[0].textContent=Math.round(total*100)/100;
+ const last=12+Math.max(31,rows.length);
+ for(const row of doc.getElementsByTagNameNS(ns,'row')){const r=+row.getAttribute('r');if(r>last&&r<=102)row.setAttribute('hidden','1')}
+ sheet[1]=new TextEncoder().encode(new XMLSerializer().serializeToString(doc));
+ const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ claimFile={ym,file:new File(zip(files),'Expense Claim '+month.toLocaleDateString('en',{month:'short',year:'numeric'})+'.xlsx',{type})};
+ claimMsg=rows.length+' lines, total AED '+total.toFixed(2)+'. Now save or share it.';
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.claim!==undefined){try{await makeClaim()}catch(x){claimMsg='Could not make the sheet. Add the blank form again.'}render()}
+ else if(b.dataset.share!==undefined&&claimFile){
+  const f=claimFile.file;
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(x){if(x.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();
+ }
+});
+document.addEventListener('change',async e=>{
+ if(e.target.dataset.tpl===undefined||!e.target.files[0])return;
+ try{const u=new Uint8Array(await e.target.files[0].arrayBuffer()),sheet=(await unzip(u)).find(f=>f[0]==='xl/worksheets/sheet1.xml');
+  if(!sheet||!new TextDecoder().decode(sheet[1]).includes('r="G103"'))throw new Error('form');
+  let bin='';for(const c of u)bin+=String.fromCharCode(c);localStorage.setItem(TPL,btoa(bin));claimFile=null;claimMsg='Blank form saved on this device.';
+ }catch(x){claimMsg='That is not the claim form. Choose Claim template.xlsx.'}
+ render();
+});
 function iso(k){return k.split('-').map(x=>x.padStart(2,'0')).join('-')}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,input[type=checkbox]');if(!b)return;
@@ -303,12 +378,12 @@ document.addEventListener('input',e=>{
  save();
 });
 // The outlet code belongs to food only.
-document.addEventListener('change',e=>{if(e.target.name!=='c')return;const o=e.target.form?.elements.o;if(o){o.hidden=o.disabled=e.target.value!=='Food';o.value=''}});
+document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.target.form?.elements,c=e.target.value;if(!f?.o)return;f.o.hidden=f.o.disabled=c!=='Food';f.t.hidden=f.t.disabled=c!=='Travel'&&c!=='Other';f.o.value=f.t.value=''});
 document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,x=Object.fromEntries(new FormData(f));
  if(f.dataset.add==='dep'){S.dep=(S.dep??100)+(+x.amt||0);save();render();return}
- x.date=key(sel);if(f.dataset.add==='spend'){x.on=iso(key(new Date()));const o=(x.o||'').trim().toUpperCase();delete x.o;if(o&&x.c==='Food'&&x.w==='Company')x.o=o}S[f.dataset.add].push(x);save();render();
+ x.date=key(sel);if(f.dataset.add==='spend'){x.on=iso(key(new Date()));const o=(x.o||'').trim().toUpperCase();delete x.o;if(o&&x.c==='Food'&&x.w==='Company')x.o=o;const t=(x.t||'').trim();delete x.t;if(t)x.t=t}S[f.dataset.add].push(x);save();render();
 });
 let fade,openBub='';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
