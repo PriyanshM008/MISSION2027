@@ -169,38 +169,37 @@ const items=(list,type)=>list.map(([t,i])=>`<div class="row"><input type="checkb
 const note=(field,title,hint,k)=>`<div class="card"><h2>${title}</h2><textarea data-note="${field}" placeholder="${hint}" aria-label="${title}">${esc(S.day[k]?.[field])}</textarea></div>`;
 const colors={spend:'#0e7490',progress:'#4f46e5',reminders:'#d9622b',profile:'#3a9d6e',trading:'#0f8a6d',office:'#4f46e5',fitness:'#d9480f'};
 // Trading lock: a privacy screen for this device. Only a fingerprint of the password is kept, outside the backup code.
-let unlocked=false,lockMsg='',forgot=false,busy=false;
-const RESET='trade-reset';
-const pending=()=>{try{return JSON.parse(sessionStorage.getItem(RESET))}catch(e){return null}};
-const keep=v=>{try{v?sessionStorage.setItem(RESET,JSON.stringify(v)):sessionStorage.removeItem(RESET)}catch(e){}};
+let unlocked=false,lockMsg='';
 const LOCK='trade-lock';
 const lockHash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mission2027:'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function lockCard(){
  let set=false;try{set=!!localStorage.getItem(LOCK)}catch(e){}
  const box=(n,l)=>`<input class="grow" type="password" name="${n}" placeholder="${l}" aria-label="${l}" autocomplete="off" required>`;
- if(set&&(forgot||pending())){const sent=pending();
-  return `<div class="card"><h2>🔑 Reset password</h2><p>${sent?'Enter the 6-digit code from your email. Check spam too.':'Enter your recovery email and we will send a code.'}</p><form class="row" data-lock="${sent?'code':'mail'}">${sent?'<input class="grow" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" aria-label="6-digit code" required>':'<input class="grow" type="email" name="mail" autocomplete="email" placeholder="Your email" aria-label="Your email" required>'}<button>${sent?'Check code':'Send code'}</button></form><p role="status">${lockMsg}</p><button type="button" data-back>Back</button></div>`}
- return `<div class="card"><h2>🔒 ${set?'Trading is locked':'Set a trading password'}</h2><form class="row" data-lock>${box('p',set?'Password':'New password')}${set?'':box('q','Type it again')}<button>${set?'Unlock':'Save'}</button></form><p role="status">${lockMsg}</p>${set?'<button type="button" data-forgot>Forgot password?</button>':''}</div>`;
+ return `<div class="card"><h2>🔒 ${set?'Trading is locked':'Set a trading password'}</h2><form class="row" data-lock>${box('p',set?'Password':'New password')}${set?'':box('q','Type it again')}<button>${set?'Unlock':'Save'}</button></form>${set&&canFace&&faceId()?'<button type="button" data-face="use">Unlock with Face ID</button>':''}<p role="status">${lockMsg}</p></div>`;
 }
-document.addEventListener('click',e=>{
- const b=e.target.closest('[data-forgot],[data-back]');if(!b)return;
- forgot=b.hasAttribute('data-forgot');if(!forgot)keep(null);lockMsg='';render();
+// Face ID: the phone checks the face; the app only keeps the id of the passkey it made.
+const FACE='trade-face';
+let canFace=false;
+window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable().then(v=>{canFace=v;render()}).catch(()=>{});
+const faceId=()=>{try{return localStorage.getItem(FACE)}catch(e){return null}};
+const rand=()=>crypto.getRandomValues(new Uint8Array(32));
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-face]');if(!b)return;
+ try{
+  if(b.dataset.face==='add'){
+   const c=await navigator.credentials.create({publicKey:{challenge:rand(),rp:{name:'MISSION2027'},user:{id:rand(),name:'Trading',displayName:'MISSION2027 Trading'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+   localStorage.setItem(FACE,btoa(String.fromCharCode(...new Uint8Array(c.rawId))));lockMsg='';
+  }else{
+   const c=await navigator.credentials.get({publicKey:{challenge:rand(),allowCredentials:[{type:'public-key',id:Uint8Array.from(atob(faceId()),x=>x.charCodeAt(0))}],userVerification:'required',timeout:60000}});
+   if(!(new Uint8Array(c.response.authenticatorData)[32]&4))throw 0;
+   unlocked=true;lockMsg='';
+  }
+ }catch(x){lockMsg=b.dataset.face==='add'?'Face ID was not turned on.':'Face ID did not work. Use your password.'}
+ render();
 });
-async function resetStep(f){
- if(busy)return;busy=true;
- const sent=pending(),body=f.dataset.lock==='mail'?{action:'send',email:f.elements.mail.value}:{action:'verify',token:sent?.token,code:f.elements.code.value};
- f.querySelector('button').textContent='Please wait…';
- try{const r=await fetch('/.netlify/functions/otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),d=await r.json();
-  if(body.action==='send'){if(r.ok){keep({token:d.token,tries:0});lockMsg='Code sent.'}else lockMsg=d.error}
-  else if(r.ok){keep(null);forgot=false;try{localStorage.removeItem(LOCK)}catch(x){}lockMsg='Code accepted. Set your new password.'}
-  else{lockMsg=d.error;sent.tries++;if(r.status===410||sent.tries>=5){keep(null);if(r.status!==410)lockMsg='Too many wrong codes. Ask for a new one.'}else keep(sent)}
- }catch(x){lockMsg='Could not reach the server. Check your internet.'}
- busy=false;render();
-}
 document.addEventListener('submit',async e=>{
  const f=e.target;if(f.dataset.lock===undefined)return;
- e.preventDefault();if(f.dataset.lock)return resetStep(f);
- const p=f.elements.p.value,q=f.elements.q;
+ e.preventDefault();const p=f.elements.p.value,q=f.elements.q;
  let saved='';try{saved=localStorage.getItem(LOCK)||''}catch(x){}
  if(!saved&&p.length<4)lockMsg='Use at least 4 characters.';
  else if(!saved&&p!==q.value)lockMsg='The two passwords do not match.';
@@ -213,6 +212,10 @@ addEventListener('hashchange',()=>{if(!location.hash.startsWith('#trading')&&loc
 addEventListener('hashchange',e=>{if(e.oldURL.includes('#trading')&&!location.hash.startsWith('#trading')){unlocked=false;lockMsg=''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){unlocked=false;lockMsg='';render()}});
 function render(){
+ draw();
+ if(unlocked&&canFace&&!faceId()&&location.hash.startsWith('#trading'))$('app').querySelector('h1')?.insertAdjacentHTML('afterend',`<div class="card"><button type="button" data-face="add">Turn on Face ID</button><p role="status">${lockMsg}</p></div>`);
+}
+function draw(){
  const hash=location.hash.slice(1)||'reminders',detail=hash.startsWith('trading-'),acct={'trading-regular':'a','trading-consistency':'b'}[hash],page=detail?'trading':hash,k=key(sel),app=$('app');
  document.documentElement.style.setProperty('--c',colors[page]||'#4f46e5');
  if(page==='trading'&&!unlocked){app.innerHTML=`<a class="back" href="#home">‹ Home</a><h1>Trading</h1>`+lockCard();badge();return}
