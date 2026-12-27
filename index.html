@@ -322,6 +322,15 @@ function fill(tab,values,total){
  if(Object.keys(values).some(k=>!done.has(k)))throw new Error('cells');
  tab.recs=out;
 }
+// Excel on iPhone cannot draw the form's old tick boxes, so they become typed boxes. The logo stays.
+function plainBoxes(tab){
+ const r=tab.recs,a=r.findIndex(x=>x[0]===0xec),b=r.findIndex(x=>x[0]===0x5d);
+ if(a<0||b!==a+1||u16(r[b][1],4)!==8||!r.some(x=>x[0]===0x5d&&u16(x[1],4)===11))return false;
+ let end=b+1;while(end<r.length&&[0xec,0x5d,0x1b6,0x3c].includes(r[end][0]))end++;
+ const d=r[a][1],v=new DataView(d.buffer);
+ v.setUint32(4,d.length-8,true);v.setUint32(28,d.length-32,true);
+ r.splice(b+1,end-b-1);return true;
+}
 function writeXls(u,info,recsList){
  const size=recsList.reduce((t,[,d])=>t+4+d.length,0),len=Math.max(4096,Math.ceil(size/512)*512),n=len/512;
  const base=Math.ceil(u.length/512)-1,fat=info.fat.slice(0,base);while(fat.length<base)fat.push(0xffffffff);
@@ -345,6 +354,7 @@ function buildClaim(u,rows,y,m){
   const tab=book.tabs[idx],values={'7:1':'01/'+two(m)+'/'+y,'7:2':two(new Date(y,m,0).getDate())+'/'+two(m)+'/'+y};let total=0;
   rows.slice(page*31,page*31+31).forEach((x,i)=>{const r=12+i,a=Math.round(x.a*100)/100,[yy,mm,dd]=iso(x.d).split('-').map(Number);total+=a;
    values[r+':0']=Date.UTC(yy,mm-1,dd)/864e5+25569;values[r+':1']=claimText(x);values[r+':4']=a;values[r+':6']=a});
+  if(plainBoxes(tab))Object.assign(values,{'4:6':'\u2612 AED','5:6':'\u2610 US Dollars','6:6':'\u2610 Euro','7:6':'\u2610 Others','46:6':'Amount Due:','49:6':'\u2612 Employee','50:6':'\u2610 Company'});
   fill(tab,values,Math.round(total*100)/100);
   const title=name+(pages>1?' part '+(page+1):''),d=new Uint8Array(8+title.length);d.set(tab.head[1].subarray(0,6));d[6]=title.length;for(let i=0;i<title.length;i++)d[8+i]=title.charCodeAt(i);d[7]=0;tab.head[1]=d;
  });
