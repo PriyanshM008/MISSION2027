@@ -250,7 +250,7 @@ function draw(){
   }else{
    const id=hash==='trading-regular'?'a':'b',e=S.log[k]?.[id]||{},live=dayNo===1||done(key(new Date(2027,0,dayNo-1)),'b'),from=live?balBefore(dayNo):B[dayNo-1];
    h+=`<div class="row">${[['b','day','CONSISTENCY'],['a','regular','REGULAR']].map(([i,l,n])=>`<a class="tab ${i===id?'on':''}" href="#trading-${l}">${n}</a>`).join('')}</div>`;
-   h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'transparent'}"><h2>${id==='a'?'Target: $35':'Target: '+usd(Math.max(0,B[dayNo]-from))}</h2>${id==='b'?`<p>Start ${usd(from)}, day goal ${usd(B[dayNo])}</p><p style="color:#ef4444;font-weight:800">Max loss: ${dayNo===1?'set your own':usd((p=>p?.sent&&p.r==='P'&&p.v?p.v:B[dayNo-1]-B[dayNo-2])(S.log[key(new Date(2027,0,dayNo-1))]?.b))}</p>`:''}<div class="row"><button class="grow" data-r="${id}:P" style="font-weight:800;${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="font-weight:800;${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div>${id==='b'?`<div class="row"><input class="grow" type="number" min="0" step="any" data-v="b" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div>`:''}</div>`;
+   h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'transparent'}"><h2>${id==='a'?'Target: '+usd(regT(sel)):'Target: '+usd(Math.max(0,B[dayNo]-from))}</h2>${id==='b'?`<p>Start ${usd(from)}, day goal ${usd(B[dayNo])}</p><p style="color:#ef4444;font-weight:800">Max loss: ${dayNo===1?'set your own':usd((p=>p?.sent&&p.r==='P'&&p.v?p.v:B[dayNo-1]-B[dayNo-2])(S.log[key(new Date(2027,0,dayNo-1))]?.b))}</p>`:''}<div class="row"><button class="grow" data-r="${id}:P" style="font-weight:800;${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="font-weight:800;${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div>${id==='b'?`<div class="row"><input class="grow" type="number" min="0" step="any" data-v="b" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div>`:''}</div>`;
    if(id==='a')h+=`<div class="card"><h2>Journal</h2><textarea data-j="a" placeholder="What did you trade, and how did it go?" aria-label="Journal">${esc(e.note)}</textarea></div>`;
    else h+=note('review','Today’s review','How did the session go?',k);
    h+=`<button class="send" data-send="${id}">Submit</button><p id="msg" role="status"></p>`;
@@ -259,6 +259,7 @@ function draw(){
  if(page==='office'){
   h+=calendar(d=>{const [y,m,x]=d.split('-');return (S.work.some(t=>!t.done&&t.due===iso(d))?'●':'')+(new Date(y,m-1,x).getDay()%6===0?'<i class="wk"></i>':'')})+(sel.getDay()%6===0?'<div class="card"><h2>Day off</h2><p>Saturdays and Sundays are for rest.</p></div>':note('create','What I’m creating today','Today’s main piece of work',k));
   const list=S.work.map((t,i)=>[t,i]).sort((a,b)=>a[0].due.localeCompare(b[0].due));
+  h+=`<div class="card"><h2>My salary</h2><div class="row"><input class="grow" type="number" inputmode="decimal" min="0" step="any" data-p="salary" value="${esc(S.me?.salary)}" placeholder="Monthly salary in AED" aria-label="Monthly salary in AED"><button type="button">Save</button></div>${+S.me?.salary>0?`<b style="display:block;font-size:2rem">AED ${perDay(month).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><p>per working day. ${month.toLocaleDateString('en',{month:'long',year:'numeric'})} has ${workDays(month)} (Monday to Friday).</p><p>Regular trading target: <b>${usd(regT(month))}</b></p>`:'<p>Enter it to see your pay per working day.</p>'}</div>`;
   h+=`<div class="card"><h2>Deadlines</h2>${items(list,'work')}<form class="row" data-add="work"><input class="grow" name="text" placeholder="Task" required><input type="date" name="due" value="${iso(k)}" aria-label="Deadline" required><button>Add</button></form></div>`;
  }
  if(page==='fitness'){
@@ -282,7 +283,7 @@ function draw(){
  if(page==='reminders'){
   const a=alerts(),list=l=>l.map(t=>[t,S.work.indexOf(t)]);
   const cards={};
-  cards.trading=`<div class="card"><h2>Trading targets</h2>${a.n<1?`<p>Starts January 1. Day 1: Regular $35, Consistency ${usd(B[1]-B[0])}.</p>`:a.n>60?'<p>Your 60 days are complete.</p>':a.trade.length?a.trade.map(t=>`<p class="alert">Pending: ${t}</p>`).join(''):'<p>All done for today ✓</p>'}<p><a class="back" href="#trading">Open Trading ›</a></p></div>`;
+  cards.trading=`<div class="card"><h2>Trading targets</h2>${a.n<1?`<p>Starts January 1. Day 1: Regular ${usd(regT(new Date(2027,0,1)))}, Consistency ${usd(B[1]-B[0])}.</p>`:a.n>60?'<p>Your 60 days are complete.</p>':a.trade.length?a.trade.map(t=>`<p class="alert">Pending: ${t}</p>`).join(''):'<p>All done for today ✓</p>'}<p><a class="back" href="#trading">Open Trading ›</a></p></div>`;
   cards.fitness=`<div class="card"><h2>Today’s workout</h2><p class="${a.gym?'alert':''}"><b>${PLAN[new Date().getDay()]}</b>${a.gym||!new Date().getDay()?'':' ✓ logged'}</p><p><a class="back" href="#fitness">Open Fitness ›</a></p></div>`;
   cards.office=`<div class="card"><h2>Office alerts</h2><p class="${a.due.length?'alert':''}">${a.due.length?a.due.length+' due today or overdue':'Nothing due today'}</p>${a.due.length?items(list(a.due),'work'):''}${a.later.length?'<p><b>Coming up</b></p>'+items(list(a.later),'work'):''}<form class="row" data-add="work"><input class="grow" name="text" placeholder="To-do or meeting" aria-label="To-do or meeting" required><input type="date" name="due" value="${iso(key(new Date()))}" aria-label="Date" required><input type="time" name="time" aria-label="Time (optional)"><button>Add</button></form><p>Alerts show when you open the app. Your phone will not ring.</p></div>`;
   const paid=S.spend.filter(x=>x.d===iso(key(new Date()))),sum='AED '+paid.reduce((t,x)=>t+(+x.a||0),0).toFixed(2);
@@ -295,11 +296,15 @@ function draw(){
  if(page==='profile')h+=`<div class="card"><h2>Back up my data</h2><p>Copy this and save it in Notes.</p><button class="send" data-copy>Copy my data</button><textarea id="out" readonly aria-label="My backup" hidden></textarea></div><div class="card"><h2>Restore my data</h2><p>This replaces everything in this app.</p><textarea id="in" placeholder="Paste your backup here" aria-label="Paste your backup here"></textarea><button class="send" data-restore>Restore</button></div><p id="bk" role="status"></p>`;
  app.innerHTML=h+(failed?'<p>Saving is not working on this device.</p>':'');
 }
+// Salary is typed in dirhams; the Regular trading target is one working day's pay in dollars (the dirham is pegged at 3.6725).
+const workDays=d=>Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>new Date(d.getFullYear(),d.getMonth(),i+1).getDay()).filter(w=>w%6).length;
+const perDay=d=>(+S.me?.salary||0)/workDays(d);
+const regT=d=>+S.me?.salary>0?perDay(d)/3.6725:35;
 const PLAN=['Rest day','Chest and triceps','Back and biceps','Shoulders and legs','Chest and triceps','Back and biceps','Shoulders and legs'];
 function alerts(){
  const now=new Date(),d=key(now),t=iso(d),n=Math.round((new Date().setHours(0,0,0,0)-new Date(2027,0,1))/864e5)+1,trade=[];
  if(n>=1&&n<=60){
-  if(!done(d,'a'))trade.push('Regular, $35');
+  if(!done(d,'a'))trade.push('Regular, '+usd(regT(now)));
   const prev=n===1||done(key(new Date(2027,0,n-1)),'b'),from=done(d,'b')?balBefore(n)+dayTotal(d):prev?balBefore(n):B[n-1],need=B[n]-from;
   if(!done(d,'b'))trade.push(need>.005?'Consistency, '+usd(need):'Consistency, log your result');
   else if(need>.005)trade.push('Consistency, '+usd(need)+' remaining');
@@ -481,6 +486,7 @@ document.addEventListener('input',e=>{
  else return;
  save();
 });
+document.addEventListener('change',e=>{if(e.target.dataset.p==='salary')render()});
 // The outlet code belongs to food only.
 document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.target.form?.elements,c=e.target.value;if(!f?.o)return;f.o.hidden=f.o.disabled=c!=='Food';f.t.hidden=f.t.disabled=!['Travel','Taxi','Other'].includes(c);f.o.value=f.t.value=''});
 document.addEventListener('submit',e=>{
