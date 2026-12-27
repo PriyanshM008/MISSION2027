@@ -168,9 +168,33 @@ function calendar(mark){
 const items=(list,type)=>list.map(([t,i])=>`<div class="row"><input type="checkbox" data-tick="${type}:${i}" ${t.done?'checked':''} aria-label="Done"><span class="grow ${t.done?'done':''}">${esc(t.text)}${t.due?`<p>Due ${esc(t.due)}${t.time?' at '+esc(t.time):''}</p>`:''}</span><button data-del="${type}:${i}" aria-label="Remove">×</button></div>`).join('')||'<p>Nothing yet. Add one below.</p>';
 const note=(field,title,hint,k)=>`<div class="card"><h2>${title}</h2><textarea data-note="${field}" placeholder="${hint}" aria-label="${title}">${esc(S.day[k]?.[field])}</textarea></div>`;
 const colors={spend:'#0e7490',progress:'#4f46e5',reminders:'#d9622b',profile:'#3a9d6e',trading:'#0f8a6d',office:'#4f46e5',fitness:'#d9480f'};
+// Trading lock: a privacy screen for this device. Only a fingerprint of the password is kept, outside the backup code.
+let unlocked=false,lockMsg='';
+const LOCK='trade-lock';
+const lockHash=async p=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mission2027:'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function lockCard(){
+ let set=false;try{set=!!localStorage.getItem(LOCK)}catch(e){}
+ const box=(n,l)=>`<input class="grow" type="password" name="${n}" placeholder="${l}" aria-label="${l}" autocomplete="off" required>`;
+ return `<div class="card"><h2>🔒 ${set?'Trading is locked':'Set a trading password'}</h2><form class="row" data-lock>${box('p',set?'Password':'New password')}${set?'':box('q','Type it again')}<button>${set?'Unlock':'Save'}</button></form><p role="status">${lockMsg}</p></div>`;
+}
+document.addEventListener('submit',async e=>{
+ const f=e.target;if(f.dataset.lock===undefined)return;
+ e.preventDefault();const p=f.elements.p.value,q=f.elements.q;
+ let saved='';try{saved=localStorage.getItem(LOCK)||''}catch(x){}
+ if(!saved&&p.length<4)lockMsg='Use at least 4 characters.';
+ else if(!saved&&p!==q.value)lockMsg='The two passwords do not match.';
+ else{const h=await lockHash(p);
+  if(saved&&h!==saved)lockMsg='Wrong password.';
+  else{if(!saved)try{localStorage.setItem(LOCK,h)}catch(x){}unlocked=true;lockMsg=''}}
+ render();
+});
+addEventListener('hashchange',()=>{if(!location.hash.startsWith('#trading')&&location.hash!=='#reminders'){unlocked=false;lockMsg=''}});
+addEventListener('hashchange',e=>{if(e.oldURL.includes('#trading')&&!location.hash.startsWith('#trading')){unlocked=false;lockMsg=''}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){unlocked=false;lockMsg='';render()}});
 function render(){
  const hash=location.hash.slice(1)||'reminders',detail=hash.startsWith('trading-'),acct={'trading-regular':'a','trading-consistency':'b'}[hash],page=detail?'trading':hash,k=key(sel),app=$('app');
  document.documentElement.style.setProperty('--c',colors[page]||'#4f46e5');
+ if(page==='trading'&&!unlocked){app.innerHTML=`<a class="back" href="#home">‹ Home</a><h1>Trading</h1>`+lockCard();badge();return}
  if(!colors[page]){
   app.innerHTML=`<header class="top"><button data-plus aria-label="Add a to-do or meeting"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button><div class="brand" aria-label="MISSION 2027">MISSION<sup>2027</sup></div><button data-heart aria-label="Show alerts"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.900-8-11a4.500 4.500 0 0 1 8-2.800 4.500 4.500 0 0 1 8 2.800c0 6.100-8 11-8 11z"/></svg></button></header><p>${new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})}</p><h1 class="hero">${QUOTES[Math.round(new Date().setHours(0,0,0,0)/864e5)%QUOTES.length]}</h1><h2 class="sec">Your focus</h2>`+(()=>{const now=key(new Date()),td=new Date()<new Date(2027,0,1)?'2027-1-1':now,a=done(td,'a'),b=done(td,'b'),open=S.work.filter(t=>!t.done).sort((x,y)=>x.due.localeCompare(y.due)),split=S.gym[now],notes=S.day[now]?.workout;
   const svg=p=>`<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
@@ -236,7 +260,7 @@ function render(){
   cards.office=`<div class="card"><h2>Office alerts</h2><p class="${a.due.length?'alert':''}">${a.due.length?a.due.length+' due today or overdue':'Nothing due today'}</p>${a.due.length?items(list(a.due),'work'):''}${a.later.length?'<p><b>Coming up</b></p>'+items(list(a.later),'work'):''}<form class="row" data-add="work"><input class="grow" name="text" placeholder="To-do or meeting" aria-label="To-do or meeting" required><input type="date" name="due" value="${iso(key(new Date()))}" aria-label="Date" required><input type="time" name="time" aria-label="Time (optional)"><button>Add</button></form><p>Alerts show when you open the app. Your phone will not ring.</p></div>`;
   const paid=S.spend.filter(x=>x.d===iso(key(new Date()))),sum='AED '+paid.reduce((t,x)=>t+(+x.a||0),0).toFixed(2);
   cards.spend=`<div class="card"><h2>💸 Expenditure</h2><p>${paid.length?paid.length+' added today, '+sum:'Nothing added today.'}</p><p>Made a payment? Add it now.</p><p><a class="back" href="#spend">Add a payment ›</a></p></div>`;
-  h+='<div class="bubbles">'+[['trading','Trading','🤑',a.trade.length,a.trade.length?a.trade.length+' pending':a.n<1?'Starts Jan 1':'All clear'],['fitness','Fitness','🏋️',a.gym?1:0,PLAN[new Date().getDay()]],['office','Office','👨🏻‍💼',a.due.length,a.due.length?a.due.length+' due':'All clear'],['spend','Expense','💸',1,paid.length?sum+' today':'Add payments']].map(([id,name,em,n,sub],i)=>`<div class="slot s${i}"><button class="bubble" data-bub="${id}" aria-expanded="${openBub===id}" style="--c:${colors[id]}"><span aria-hidden="true">${em}</span><b>${name}</b><small>${sub}</small></button>${n?[0,1,2,3].map(j=>`<i class="emo e${j}" aria-hidden="true">${em}</i>`).join(''):''}</div>`).join('')+'</div>'+(cards[openBub]||'<p class="hint">Tap a bubble to see the details.</p>');
+  h+='<div class="bubbles">'+[['trading','Trading','🤑',a.trade.length,a.trade.length?a.trade.length+' pending':a.n<1?'Starts Jan 1':'All clear'],['fitness','Fitness','🏋️',a.gym?1:0,PLAN[new Date().getDay()]],['office','Office','👨🏻‍💼',a.due.length,a.due.length?a.due.length+' due':'All clear'],['spend','Expense','💸',1,paid.length?sum+' today':'Add payments']].map(([id,name,em,n,sub],i)=>`<div class="slot s${i}"><button class="bubble" data-bub="${id}" aria-expanded="${openBub===id}" style="--c:${colors[id]}"><span aria-hidden="true">${em}</span><b>${name}</b><small>${sub}</small></button>${n?[0,1,2,3].map(j=>`<i class="emo e${j}" aria-hidden="true">${em}</i>`).join(''):''}</div>`).join('')+'</div>'+((openBub==='trading'&&!unlocked?lockCard():cards[openBub])||'<p class="hint">Tap a bubble to see the details.</p>');
  }
  if(page==='profile')h+=`<div class="card"><h2>Your details</h2>${[['name','Name'],['goal','My 60-day goal']].map(([f,l])=>`<p>${l}</p><div class="row"><input class="grow" data-p="${f}" value="${esc(S.me?.[f])}" aria-label="${l}"></div>`).join('')}</div>`;
  if(page==='spend'&&who==='Company')h+=claimCard();
@@ -405,7 +429,7 @@ document.addEventListener('click',e=>{
   for(const n of ['day','gym','me'])if(!obj(x[n]))x[n]={};if(!Array.isArray(x.todo))x.todo=[];if(!Array.isArray(x.spend))x.spend=[];
   S=x;save();render();$('bk').textContent=failed?'Could not save on this device.':'Your data is restored.';return}
  if(d.who){who=d.who;render();return}
- if(d.bub){openBub=openBub===d.bub?'':d.bub;render();return}
+ if(d.bub){openBub=openBub===d.bub?'':d.bub;if(openBub!=='trading'){unlocked=false;lockMsg=''}render();return}
  if(d.plus!==undefined){openBub='office';if(location.hash!=='#reminders')location.hash='reminders';render();document.querySelector('form[data-add=work] input')?.focus();return}
  if(d.heart!==undefined){const a=alerts();openBub=a.trade.length?'trading':a.gym?'fitness':'office';if(location.hash!=='#reminders')location.hash='reminders';render();document.querySelector('#app .card')?.scrollIntoView({behavior:'smooth',block:'center'});return}
  if(d.open!==undefined){$('depform').hidden=!$('depform').hidden;return}
@@ -435,6 +459,7 @@ document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.t
 document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,x=Object.fromEntries(new FormData(f));
+ if(f.dataset.lock!==undefined)return;
  if(f.dataset.add==='dep'){S.dep=(S.dep??100)+(+x.amt||0);save();render();return}
  x.date=key(sel);if(f.dataset.add==='spend'){x.on=iso(key(new Date()));const o=(x.o||'').trim().toUpperCase();delete x.o;if(o&&x.c==='Food'&&x.w==='Company')x.o=o;const t=(x.t||'').trim();delete x.t;if(t)x.t=t}S[f.dataset.add].push(x);save();render();
 });
