@@ -219,9 +219,10 @@ function render(){
  if(page==='spend'){
   const ym=iso(key(month)).slice(0,7),list=S.spend.map((x,i)=>[x,i]).filter(([x])=>x.d.startsWith(ym)&&(x.w||'Personal')===who).sort((a,b)=>b[0].d.localeCompare(a[0].d));
   const sum=c=>list.reduce((t,[x])=>t+(!c||x.c===c?+x.a||0:0),0),aed=n=>'AED '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const pick=(c,attr)=>`<select ${attr} aria-label="Category">${CATS.map(o=>`<option ${o===c?'selected':''}>${o}</option>`).join('')}</select>`;
+  const cats=who==='Company'?['Food','Travel','Fuel','Taxi','Other']:CATS;
+  const pick=(c,attr)=>`<select ${attr} aria-label="Category">${cats.map(o=>`<option ${o===c?'selected':''}>${o}</option>`).join('')}</select>`;
   h+=`<div class="row">${['Company','Personal'].map(w=>`<button class="tab ${w===who?'on':''}" data-who="${w}" aria-pressed="${w===who}">${w} expense</button>`).join('')}</div>`;
-  h+=`<div class="card"><div class="row" style="margin:0"><button data-m="-1" aria-label="Previous month">‹</button><h2 class="grow" style="margin:0;text-align:center">${month.toLocaleDateString('en',{month:'long',year:'numeric'})}</h2><button data-m="1" aria-label="Next month">›</button></div><b style="display:block;font-size:2.2rem;margin:.5rem 0">${aed(sum())}</b>${CATS.map(c=>`<div class="row"><span class="grow">${ICONS[c]} ${c}</span><b>${aed(sum(c))}</b></div>`).join('')}</div>`;
+  h+=`<div class="card"><div class="row" style="margin:0"><button data-m="-1" aria-label="Previous month">‹</button><h2 class="grow" style="margin:0;text-align:center">${month.toLocaleDateString('en',{month:'long',year:'numeric'})}</h2><button data-m="1" aria-label="Next month">›</button></div><b style="display:block;font-size:2.2rem;margin:.5rem 0">${aed(sum())}</b>${cats.map(c=>`<div class="row"><span class="grow">${ICONS[c]} ${c}</span><b>${aed(sum(c))}</b></div>`).join('')}</div>`;
   h+=`<div class="card"><h2>Add ${who.toLowerCase()} expense</h2><form class="row" data-add="spend"><input type="hidden" name="w" value="${who}">${pick('Food','name="c"')}<input class="grow" type="number" name="a" min="0.01" step="any" placeholder="AED" aria-label="Amount in AED" required>${who==='Company'?'<input class="grow" name="o" placeholder="Outlet code audited" aria-label="Outlet code audited" autocapitalize="characters" autocomplete="off"><input class="grow" name="t" placeholder="Details, e.g. Parking CIN-KTB" aria-label="Details" hidden disabled>':''}<input type="date" name="d" value="${iso(key(new Date()))}" aria-label="Date" required><button>Add</button></form></div>`;
   if(who==='Company'){const au=list.map(([x])=>x).filter(x=>x.c==='Food'&&x.o).sort((a,b)=>a.d.localeCompare(b.d));
    h+=`<div class="card"><h2>Outlets audited this month (${au.length})</h2>${au.map(x=>`<div class="row"><span class="grow"><b>${esc(x.o)}</b><p>${esc(x.d)}</p></span><b>${aed(+x.a||0)}</b></div>`).join('')||'<p>Add a food expense with an outlet code.</p>'}</div>`}
@@ -258,7 +259,7 @@ function alerts(){
  return {n,trade,due,later,gym,count:trade.length+due.length+(gym?1:0)};
 }
 function badge(){const a=document.querySelector?.('nav a[href="#reminders"]');if(!a)return;const c=alerts().count;c?a.dataset.n=c:delete a.dataset.n}
-const CATS=['Food','Travel','Fuel','Other'],ICONS={Food:'🍔',Travel:'✈️',Fuel:'⛽',Other:'🛍️'};
+const CATS=['Food','Travel','Fuel','Other'],ICONS={Food:'🍔',Travel:'✈️',Fuel:'⛽',Other:'🛍️',Taxi:'🚕'};
 let who='Company';
 const BLOCKS=[{
  'Chest and triceps':[['Flat bench press','4 × 6–8'],['Incline dumbbell press','3 × 8–10'],['Machine chest press','3 × 10–12'],['Cable fly','3 × 12–15'],['Rope pushdown','3 × 10–12'],['Overhead dumbbell extension','3 × 10–12'],['Close-grip push-ups','2 × 10–15']],
@@ -270,7 +271,7 @@ const STEPS=['Week 1: find a weight you can control at the low end of the reps.'
 // Reimbursement sheet: fills the user's own .xls in place, so their layout stays exactly as it was. Kept on this device only.
 const TPL='claim-xls';let claimFile=null,claimMsg='';
 const claimRows=ym=>S.spend.filter(x=>x.w==='Company'&&x.d.startsWith(ym)).sort((a,b)=>a.d.localeCompare(b.d));
-const claimText=x=>(x.c==='Food'?'Food'+(x.o?' '+x.o:''):x.c==='Fuel'?'Fuel Expense':x.t||x.c).slice(0,100);
+const claimText=x=>(x.c==='Food'?'Food'+(x.o?' '+x.o:''):x.c==='Fuel'?'Fuel Expense':x.c==='Taxi'?(/^taxi/i.test(x.t||'')?x.t:'Taxi'+(x.t?' '+x.t:'')):x.t||x.c).slice(0,100);
 function claimCard(){
  const ym=iso(key(month)).slice(0,7),n=claimRows(ym).length,name=month.toLocaleDateString('en',{month:'long',year:'numeric'});
  let has=false;try{has=!!localStorage.getItem(TPL)}catch(e){}
@@ -420,7 +421,7 @@ document.addEventListener('input',e=>{
  save();
 });
 // The outlet code belongs to food only.
-document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.target.form?.elements,c=e.target.value;if(!f?.o)return;f.o.hidden=f.o.disabled=c!=='Food';f.t.hidden=f.t.disabled=c!=='Travel'&&c!=='Other';f.o.value=f.t.value=''});
+document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.target.form?.elements,c=e.target.value;if(!f?.o)return;f.o.hidden=f.o.disabled=c!=='Food';f.t.hidden=f.t.disabled=!['Travel','Taxi','Other'].includes(c);f.o.value=f.t.value=''});
 document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,x=Object.fromEntries(new FormData(f));
