@@ -267,65 +267,106 @@ const BLOCKS=[{
  {'Chest and triceps':[['Incline barbell press','4 × 6–8'],['Flat dumbbell press','3 × 8–10'],['Weighted or assisted dips','3 × 8–10'],['Pec deck','3 × 12–15'],['Skull crushers','3 × 10–12'],['Straight bar pushdown','3 × 10–12'],['Single-arm cable extension','2 × 12–15']],'Back and biceps':[['Pull-ups or assisted pull-ups','4 × 6–8'],['Chest-supported row','3 × 8–10'],['Close-grip pulldown','3 × 10–12'],['Straight-arm pulldown','3 × 12–15'],['EZ bar curl','3 × 8–10'],['Preacher curl','3 × 10–12'],['Cable curl','2 × 12–15']],'Shoulders and legs':[['Hack squat or front squat','4 × 8–10'],['Hip thrust','3 × 8–10'],['Walking lunge','3 × 10 each leg'],['Barbell overhead press','4 × 6–8'],['Cable lateral raise','3 × 12–15'],['Leg extension','3 × 12–15'],['Reverse pec deck','2 × 12–15'],['Seated calf raise','3 × 15']]},
  {'Chest and triceps':[['Dumbbell bench press','4 × 8–10'],['Incline machine press','3 × 8–10'],['Smith machine flat press','3 × 10–12'],['Low-to-high cable fly','3 × 12–15'],['Close-grip bench press','3 × 8–10'],['Rope overhead extension','3 × 10–12'],['Bench dips','2 × 10–15']],'Back and biceps':[['Wide-grip pulldown','4 × 8–10'],['T-bar row','3 × 8–10'],['One-arm dumbbell row','3 × 10 each arm'],['Back extension','3 × 12–15'],['Dumbbell curl','3 × 8–10'],['Cable rope hammer curl','3 × 10–12'],['Concentration curl','2 × 12']],'Shoulders and legs':[['Squat','4 × 6–8'],['Romanian deadlift','3 × 8–10'],['Bulgarian split squat','3 × 8–10 each leg'],['Arnold press','4 × 8–10'],['Dumbbell lateral raise','3 × 12–15'],['Seated leg curl','3 × 10–12'],['Face pull','2 × 12–15'],['Standing calf raise','3 × 15']]}];
 const STEPS=['Week 1: find a weight you can control at the low end of the reps.','Week 2: same weight, add 1 rep to each set.','Week 3: where you hit the top of the reps, add 2.5 kg (5 kg on leg lifts).','Week 4 on: add 1 more rep or a little more weight, keeping good form.'];
-// Reimbursement sheet: fills the user's own blank form, which is kept on this device only.
-const TPL='claim-tpl';let claimFile=null,claimMsg='';
+// Reimbursement sheet: fills the user's own .xls in place, so their layout stays exactly as it was. Kept on this device only.
+const TPL='claim-xls';let claimFile=null,claimMsg='';
 const claimRows=ym=>S.spend.filter(x=>x.w==='Company'&&x.d.startsWith(ym)).sort((a,b)=>a.d.localeCompare(b.d));
-const claimText=x=>x.c==='Food'?'Food'+(x.o?' '+x.o:''):x.c==='Fuel'?'Fuel Expense':x.t||x.c;
+const claimText=x=>(x.c==='Food'?'Food'+(x.o?' '+x.o:''):x.c==='Fuel'?'Fuel Expense':x.t||x.c).slice(0,100);
 function claimCard(){
  const ym=iso(key(month)).slice(0,7),n=claimRows(ym).length,name=month.toLocaleDateString('en',{month:'long',year:'numeric'});
  let has=false;try{has=!!localStorage.getItem(TPL)}catch(e){}
- return `<div class="card"><h2>Reimbursement sheet</h2><p>${name}: ${n} company ${n===1?'expense':'expenses'}.</p>${has?`<button class="send" data-claim>Make ${name} claim sheet</button>${claimFile&&claimFile.ym===ym?'<button class="send" data-share>Save or share the sheet</button>':''}<label class="file">Change blank form<input type="file" data-tpl accept=".xlsx"></label>`:'<label class="file">First, add your blank claim form (Claim template.xlsx), one time only<input type="file" data-tpl accept=".xlsx"></label>'}<p role="status">${claimMsg}</p></div>`;
+ const pick=label=>`<label class="file">${label}<input type="file" data-tpl accept=".xls"></label>`;
+ return `<div class="card"><h2>Reimbursement sheet</h2><p>${name}: ${n} company ${n===1?'expense':'expenses'}.</p>${has?`<button class="send" data-claim>Make ${name} claim sheet</button>${claimFile&&claimFile.ym===ym?'<button class="send" data-share>Save or share the sheet</button>':''}${pick('Change claim file')}`:pick('First, add your own claim file (Expense_Claim.xls), one time only')}<p role="status">${claimMsg}</p></div>`;
 }
-async function unzip(u){
- const v=new DataView(u.buffer),out=[];let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
- if(e<0)throw new Error('zip');
- for(let i=0,p=v.getUint32(e+16,true);i<v.getUint16(e+10,true);i++){
-  const how=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
-  const name=new TextDecoder().decode(u.subarray(p+46,p+46+n)),start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);
-  let data=u.subarray(start,start+size);
-  if(how===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-  out.push([name,data]);p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+function readXls(u){
+ const v=new DataView(u.buffer),at=s=>(s+1)*512,fat=[],fats=[];
+ if(v.getUint32(0,true)!==0xe011cfd0||v.getUint16(30,true)!==9||v.getUint32(72,true))throw new Error('file');
+ for(let i=0;i<v.getUint32(44,true);i++){const s=v.getUint32(76+4*i,true);fats.push(s);for(let j=0;j<128;j++)fat.push(v.getUint32(at(s)+4*j,true))}
+ const chain=s=>{const c=[];while(s<0xfffffffa){c.push(s);s=fat[s]}return c};
+ for(const s of chain(v.getUint32(48,true)))for(let p=at(s);p<at(s)+512;p+=128){
+  const name=new TextDecoder('utf-16le').decode(u.subarray(p,p+Math.max(0,v.getUint16(p+64,true)-2)));
+  if(name==='Workbook'){const c=chain(v.getUint32(p+116,true)),data=new Uint8Array(c.length*512);c.forEach((x,i)=>data.set(u.subarray(at(x),at(x)+512),i*512));
+   return {fat,fats,chain:c,entry:p,book:data.subarray(0,v.getUint32(p+120,true))}}
  }
+ throw new Error('file');
+}
+// Splits the workbook into the shared part and one record list per tab.
+function parts(w){
+ const v=new DataView(w.buffer,w.byteOffset,w.byteLength);
+ const read=p=>{const out=[];let depth=0;while(p+4<=w.length){const t=v.getUint16(p,true),n=v.getUint16(p+2,true);out.push([t,w.slice(p+4,p+4+n)]);p+=4+n;if(t===0x809)depth++;if(t===0x0a&&!--depth)break}return out};
+ const globals=read(0),tabs=globals.filter(r=>r[0]===0x85).map(r=>({head:r,recs:read(new DataView(r[1].buffer).getUint32(0,true))}));
+ return {globals,tabs};
+}
+const u16=(d,o)=>d[o]|d[o+1]<<8;
+// A tab is blank when no date, detail or amount is typed in rows 13 to 43.
+const isBlank=t=>t.recs.every(([type,d])=>{if(![0x203,0x204,0xfd,0x27e,0xbd].includes(type))return true;const r=u16(d,0)+1,c=u16(d,2);return r<13||r>43||![0,1,4].includes(c)})&&t.recs.some(([type,d])=>type===6&&u16(d,0)===43&&u16(d,2)===6);
+function cell(type,row,col,xf,val){
+ const text=typeof val==='string',d=new Uint8Array(type===0x201?6:text?9+2*val.length:14),v=new DataView(d.buffer);
+ v.setUint16(0,row,true);v.setUint16(2,col,true);v.setUint16(4,xf,true);
+ if(type!==0x201){if(text){v.setUint16(6,val.length,true);d[8]=1;for(let i=0;i<val.length;i++)v.setUint16(9+2*i,val.charCodeAt(i),true)}else v.setFloat64(6,val,true)}
+ return [type===0x201?0x201:text?0x204:0x203,d];
+}
+function fill(tab,values,total){
+ const out=[],done=new Set();
+ const put=(r,c,xf)=>{const k=r+':'+c,val=values[k];done.add(k);return val===undefined?null:cell(0,r,c,xf,val)};
+ for(const rec of tab.recs){
+  const [t,d]=rec;
+  if(t===0x20b||t===0xd7)continue;
+  if(t===0xbe){const r=u16(d,0),first=u16(d,2),n=(d.length-6)/2;
+   let hit=false;for(let i=0;i<n;i++)if(values[r+':'+(first+i)]!==undefined)hit=true;
+   if(hit){for(let i=0;i<n;i++){const xf=u16(d,4+2*i);out.push(put(r,first+i,xf)||cell(0x201,r,first+i,xf))}continue}}
+  else if(t===0x201||t===0xfd){const r=u16(d,0),c=u16(d,2),x=put(r,c,u16(d,4));if(x){out.push(x);continue}}
+  else if(t===6&&u16(d,0)===43&&u16(d,2)===6){new DataView(d.buffer).setFloat64(6,total,true)}
+  out.push(rec);
+ }
+ if(Object.keys(values).some(k=>!done.has(k)))throw new Error('cells');
+ tab.recs=out;
+}
+function writeXls(u,info,recsList){
+ const size=recsList.reduce((t,[,d])=>t+4+d.length,0),len=Math.max(4096,Math.ceil(size/512)*512),n=len/512;
+ const base=Math.ceil(u.length/512)-1,fat=info.fat.slice(0,base);while(fat.length<base)fat.push(0xffffffff);
+ for(const s of info.chain)fat[s]=0xffffffff;
+ for(let i=0;i<n;i++)fat.push(i===n-1?0xfffffffe:base+i+1);
+ const fats=[...info.fats];while(fats.length*128<fat.length){fats.push(fat.length);fat.push(0xfffffffd)}
+ if(fats.length>109)throw new Error('large');
+ const out=new Uint8Array((fat.length+1)*512),v=new DataView(out.buffer);out.set(u.subarray(0,Math.min(u.length,(base+1)*512)));
+ let p=(base+1)*512;for(const [t,d] of recsList){v.setUint16(p,t,true);v.setUint16(p+2,d.length,true);out.set(d,p+4);p+=4+d.length}
+ v.setUint32(info.entry+116,base,true);v.setUint32(info.entry+120,len,true);v.setUint32(44,fats.length,true);
+ fats.forEach((s,i)=>{v.setUint32(76+4*i,s,true);for(let j=0;j<128;j++)v.setUint32((s+1)*512+4*j,i*128+j<fat.length?fat[i*128+j]:0xffffffff,true)});
  return out;
 }
-function zip(files){
- const crc=d=>{let c=~0;for(const b of d){c^=b;for(let k=0;k<8;k++)c=c>>>1^(0xedb88320&-(c&1))}return ~c>>>0};
- const head=(len,fill)=>{const b=new Uint8Array(len);fill(new DataView(b.buffer));return b};
- const body=[],dir=[];let at=0,dl=0;
- for(const [name,d] of files){
-  const n=new TextEncoder().encode(name),c=crc(d);
-  body.push(head(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(12,33,true);v.setUint32(14,c,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true)}),n,d);
-  dir.push(head(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(14,33,true);v.setUint32(16,c,true);v.setUint32(20,d.length,true);v.setUint32(24,d.length,true);v.setUint16(28,n.length,true);v.setUint32(42,at,true)}),n);
-  at+=30+n.length+d.length;dl+=46+n.length;
- }
- return [...body,...dir,head(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,dl,true);v.setUint32(16,at,true)})];
-}
 const readTpl=()=>Uint8Array.from(atob(localStorage.getItem(TPL)),c=>c.charCodeAt(0));
-async function makeClaim(){
- const ym=iso(key(month)).slice(0,7),rows=claimRows(ym),[y,m]=ym.split('-').map(Number);
+function buildClaim(u,rows,y,m){
+ const info=readXls(u),book=parts(info.book),blank=book.tabs.map((t,i)=>i).filter(i=>isBlank(book.tabs[i])).reverse();
+ const pages=Math.ceil(rows.length/31);
+ if(blank.length<pages)throw new Error('blank');
+ const two=x=>String(x).padStart(2,'0'),name=new Date(y,m-1,1).toLocaleDateString('en',{month:'short',year:'numeric'}),use=blank.slice(0,pages).sort((a,b)=>a-b);
+ use.forEach((idx,page)=>{
+  const tab=book.tabs[idx],values={'7:1':'01/'+two(m)+'/'+y,'7:2':two(new Date(y,m,0).getDate())+'/'+two(m)+'/'+y};let total=0;
+  rows.slice(page*31,page*31+31).forEach((x,i)=>{const r=12+i,a=Math.round(x.a*100)/100,[yy,mm,dd]=iso(x.d).split('-').map(Number);total+=a;
+   values[r+':0']=Date.UTC(yy,mm-1,dd)/864e5+25569;values[r+':1']=claimText(x);values[r+':4']=a;values[r+':6']=a});
+  fill(tab,values,Math.round(total*100)/100);
+  const title=name+(pages>1?' part '+(page+1):''),d=new Uint8Array(8+title.length);d.set(tab.head[1].subarray(0,6));d[6]=title.length;for(let i=0;i<title.length;i++)d[8+i]=title.charCodeAt(i);d[7]=0;tab.head[1]=d;
+ });
+ book.tabs.forEach((t,i)=>{t.head[1][4]=use.includes(i)?0:1;
+  if(!use.includes(i))t.recs=t.recs.filter(r=>r[0]!==0x20b&&r[0]!==0xd7);
+  for(const [type,d] of t.recs)if(type===0x23e){d[1]&=~6;if(i===use[0])d[1]|=6}});
+ const globals=book.globals.filter(r=>r[0]!==0xff);
+ for(const [type,d] of globals)if(type===0x3d){const v=new DataView(d.buffer);v.setUint16(10,use[0],true);v.setUint16(12,0,true);v.setUint16(14,1,true)}
+ let at=globals.reduce((t,[,d])=>t+4+d.length,0);
+ for(const t of book.tabs){new DataView(t.head[1].buffer).setUint32(0,at,true);at+=t.recs.reduce((s,[,d])=>s+4+d.length,0)}
+ return {bytes:writeXls(u,info,[globals,...book.tabs.map(t=>t.recs)].flat()),name:'Expense Claim '+name+'.xls',pages};
+}
+function makeClaim(){
+ const ym=iso(key(month)).slice(0,7),rows=claimRows(ym),[y,m]=ym.split('-').map(Number);claimFile=null;
  if(!rows.length){claimMsg='No company expenses in this month yet.';return}
- if(rows.length>90){claimMsg='More than 90 lines. Tell Claude to make the form longer.';return}
- const files=await unzip(readTpl()),sheet=files.find(f=>f[0]==='xl/worksheets/sheet1.xml');
- const doc=new DOMParser().parseFromString(new TextDecoder().decode(sheet[1]),'application/xml'),ns=doc.documentElement.namespaceURI;
- const cells={};for(const c of doc.getElementsByTagNameNS(ns,'c'))cells[c.getAttribute('r')]=c;
- const add=(to,tag,text)=>{const el=doc.createElementNS(ns,tag);if(text!==undefined)el.textContent=text;to.appendChild(el);return el};
- const put=(ref,val)=>{const c=cells[ref];c.textContent='';c.removeAttribute('t');if(typeof val==='number')add(c,'v',val);else{c.setAttribute('t','inlineStr');add(add(c,'is'),'t',val)}};
- const two=n=>String(n).padStart(2,'0');
- put('B8','01/'+two(m)+'/'+y);put('C8',two(new Date(y,m,0).getDate())+'/'+two(m)+'/'+y);
- let total=0;
- rows.forEach((x,i)=>{const r=13+i,a=Math.round(x.a*100)/100,[yy,mm,dd]=iso(x.d).split('-').map(Number);total+=a;
-  put('A'+r,Date.UTC(yy,mm-1,dd)/864e5+25569);put('B'+r,claimText(x));put('E'+r,a);put('G'+r,a)});
- cells.G103.getElementsByTagNameNS(ns,'v')[0].textContent=Math.round(total*100)/100;
- const last=12+Math.max(31,rows.length);
- for(const row of doc.getElementsByTagNameNS(ns,'row')){const r=+row.getAttribute('r');if(r>last&&r<=102)row.setAttribute('hidden','1')}
- sheet[1]=new TextEncoder().encode(new XMLSerializer().serializeToString(doc));
- const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
- claimFile={ym,file:new File(zip(files),'Expense Claim '+month.toLocaleDateString('en',{month:'short',year:'numeric'})+'.xlsx',{type})};
- claimMsg=rows.length+' lines, total AED '+total.toFixed(2)+'. Now save or share it.';
+ if(rows.length>62){claimMsg='More than 62 lines. Ask Claude to add another page.';return}
+ const r=buildClaim(readTpl(),rows,y,m);
+ claimFile={ym,file:new File([r.bytes],r.name,{type:'application/vnd.ms-excel'})};
+ claimMsg=rows.length+' lines'+(r.pages>1?' on 2 tabs':'')+', total AED '+rows.reduce((t,x)=>t+Math.round(x.a*100)/100,0).toFixed(2)+'. Now save or share it.';
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.claim!==undefined){try{await makeClaim()}catch(x){claimMsg='Could not make the sheet. Add the blank form again.'}render()}
+ if(b.dataset.claim!==undefined){try{makeClaim()}catch(x){claimMsg=x.message==='blank'?'Your claim file has no empty tab left. Add a file with a blank form.':'Could not make the sheet. Add your claim file again.'}render()}
  else if(b.dataset.share!==undefined&&claimFile){
   const f=claimFile.file;
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(x){if(x.name==='AbortError')return}}
@@ -334,10 +375,10 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
  if(e.target.dataset.tpl===undefined||!e.target.files[0])return;
- try{const u=new Uint8Array(await e.target.files[0].arrayBuffer()),sheet=(await unzip(u)).find(f=>f[0]==='xl/worksheets/sheet1.xml');
-  if(!sheet||!new TextDecoder().decode(sheet[1]).includes('r="G103"'))throw new Error('form');
-  let bin='';for(const c of u)bin+=String.fromCharCode(c);localStorage.setItem(TPL,btoa(bin));claimFile=null;claimMsg='Blank form saved on this device.';
- }catch(x){claimMsg='That is not the claim form. Choose Claim template.xlsx.'}
+ try{const u=new Uint8Array(await e.target.files[0].arrayBuffer());
+  if(!parts(readXls(u).book).tabs.some(isBlank))throw new Error('blank');
+  let bin='';for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode(...u.subarray(i,i+32768));localStorage.setItem(TPL,btoa(bin));localStorage.removeItem('claim-tpl');claimFile=null;claimMsg='Claim file saved on this device.';
+ }catch(x){claimMsg='Choose your Expense_Claim.xls file with an empty tab.'}
  render();
 });
 function iso(k){return k.split('-').map(x=>x.padStart(2,'0')).join('-')}
