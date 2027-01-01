@@ -128,8 +128,25 @@ button.ex.did{opacity:.55}button.ex.did .nm{background-size:100% 2px}
 button.ex.now .nm{animation:strike .45s ease-out}
 @keyframes strike{from{background-size:0 2px}to{background-size:100% 2px}}
 .exw{border-top:1px solid var(--line);padding-bottom:.5rem}.exw button.ex{border-top:0}
+.exl{display:flex;align-items:center;gap:.3rem}.exl .ex{flex:1}.arr{flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0}.arr svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.arr[aria-expanded=true] svg{transform:rotate(180deg)}.altp{margin:0 0 .3rem}.altp button{font-weight:600}button:disabled{cursor:default}
+.send.quiet{background:#ffffff99;color:var(--ink);margin-top:.6rem}
 input[hidden]{display:none!important}
 .file{display:block;margin:.6rem 0}.file input{display:block;margin-top:.4rem;width:100%}
+.gl{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem 0;min-height:44px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}.gl span{color:var(--mute)}.gl b{text-align:right}h2+.gl{border-top:0}
+:root.dark{color-scheme:dark;--bg:#ffffff14;--card:#1b1f3b;--ink:#eef0ff;--mute:#a9afd0;--line:#ffffff24}
+.dark body{background:linear-gradient(160deg,#10132a,#1a1430 45%,#0d2022) fixed}
+.dark #bg{opacity:.3}
+.dark .card,.dark .tab:not(.on){background:#ffffff12;border-color:#ffffff1f;box-shadow:0 8px 32px #0003}
+.dark button,.dark input,.dark textarea,.dark select{border-color:#ffffff2b;box-shadow:none}
+.dark select option{background:#1b1f3b}
+.dark .top button,.dark button.ex{border-color:transparent}
+.dark .send.quiet{background:#ffffff1a}
+.dark a.tile{background:linear-gradient(120deg,color-mix(in srgb,var(--c) 32%,#ffffff0d),#ffffff0d 75%);border-color:#ffffff1f;box-shadow:none}
+.dark a.tile small{color:var(--mute)}.dark a.tile .icon,.dark a.tile::after,.dark a.back{color:color-mix(in srgb,var(--c) 45%,#fff)}
+.dark .hero{background-image:linear-gradient(95deg,#eef0ff 30%,#a5b4fc 70%,#f0abfc)}
+.dark .motto{background-image:linear-gradient(90deg,#c4b5fd,#f9a8d4,#fdba74,#c4b5fd)}
+.dark .brand sup{color:#c4b5fd}.dark .alert{color:#fca5a5;background:#dc262633}
+.dark button.bubble{border-color:#ffffff40;background:radial-gradient(circle at 32% 24%,#fff9 0 4%,#ffffff40 10%,transparent 24%),radial-gradient(circle,#ffffff12 45%,color-mix(in srgb,var(--c) 45%,transparent) 100%);box-shadow:none}
 </style></head><body><div id="bg" aria-hidden="true"><i style="--b:#818cf866;top:-20vmax;left:-25vmax"></i><i style="--b:#f472b655;top:30vh;right:-35vmax;animation-delay:-5s"></i><i style="--b:#2dd4bf55;bottom:-30vmax;left:-20vmax;animation-delay:-9s"></i></div><main id="app"></main><nav aria-label="Sections">
 <a href="#reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Reminders</a>
 <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Progress</a>
@@ -145,7 +162,13 @@ const done=(d,id)=>{const e=S.log[d]?.[id];return !!(e?.sent&&e.r)};
 const dayTotal=(d,ids)=>{if(ids)return ids.reduce((s,id)=>s+signed(d,id),0);let s=0;for(let i=0;;i++){const id=i?'r'+i:'b';if(!done(d,id))return s;s+=signed(d,id)}};
 const balBefore=n=>{let s=S.dep??100;for(let i=1;i<n;i++)s+=dayTotal(key(new Date(2027,0,i)));return s};
 // Extra boxes continue until the day's planned finishing balance is reached.
-const chain=d=>{const [y,m,x]=d.split('-'),n=Math.round((new Date(y,m-1,x)-new Date(2027,0,1))/864e5)+1,a=['b'];let total=balBefore(n);for(let i=1;;i++){const last=a[a.length-1];if(!done(d,last))return a;total+=signed(d,last);if(!done(d,'r'+i)&&total>=B[n]-.005)return a;a.push('r'+i)}};
+// A no-trade day is skipped for that account only: its 60 days and targets all move one day later.
+const off=(d,id)=>!!S.log[d]?.[id]?.off;
+const dkey=n=>key(new Date(2027,0,n));
+const step=(n,id)=>{let c=n;for(let i=1;i<n;i++)if(off(dkey(i),id))c--;return c};
+const lastDay=id=>{let n=0;for(let c=0;c<60;)if(!off(dkey(++n),id))c++;return n};
+const prevDay=n=>{let i=n-1;while(i>0&&off(dkey(i),'b'))i--;return i};
+const chain=d=>{const [y,m,x]=d.split('-'),n=Math.round((new Date(y,m-1,x)-new Date(2027,0,1))/864e5)+1,a=['b'];let total=balBefore(n);for(let i=1;;i++){const last=a[a.length-1];if(!done(d,last))return a;total+=signed(d,last);if(!done(d,'r'+i)&&total>=B[step(n,'b')]-.005)return a;a.push('r'+i)}};
 let S={},struck=-1;
 try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 for(const k of ['log','day','gym'])S[k]||={};
@@ -220,6 +243,7 @@ function render(){
 }
 function draw(){
  const hash=location.hash.slice(1)||'reminders',detail=hash.startsWith('trading-'),acct={'trading-regular':'a','trading-consistency':'b'}[hash],page=detail?'trading':hash,k=key(sel),app=$('app');
+ document.documentElement.classList.toggle('dark',!!S.dark);document.querySelector('meta[name=theme-color]').content=S.dark?'#10132a':'#eef2ff';
  document.documentElement.style.setProperty('--c',colors[page]||'#4f46e5');
  if(page==='trading'&&!unlocked){app.innerHTML=`<a class="back" href="#home">‹ Home</a><h1>Trading</h1>`+lockCard();badge();return}
  if(!colors[page]){
@@ -229,31 +253,39 @@ function draw(){
   badge();return;
  }
  const dayNo=Math.round((sel-new Date(2027,0,1))/864e5-(sel.getHours()/24))+1;
- if(detail&&(dayNo<1||dayNo>60)){location.hash='trading';return}
- let h=`${page==='reminders'?'<header class="top"><button data-plus aria-label="Add a to-do or meeting"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button><div class="brand" aria-label="MISSION 2027">MISSION<sup>2027</sup></div><button data-heart aria-label="Show alerts"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.900-8-11a4.500 4.500 0 0 1 8-2.800 4.500 4.500 0 0 1 8 2.800c0 6.100-8 11-8 11z"/></svg></button></header>':`<a class="back" href="#${detail?'trading':'home'}">‹ ${detail?'Days':'Home'}</a>`}<h1>${{progress:'Progress',reminders:'Reminders',profile:'Profile',trading:'Trading',office:'Office work',fitness:'Fitness',spend:'Expenditure'}[page]}</h1><p>${page!=='trading'?sel.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'}):detail?'Day '+dayNo:'<span class="motto">60 days will change your life forever</span>'}</p>`;
+ const span=Math.max(lastDay('a'),lastDay('b'));
+ if(detail&&(dayNo<1||dayNo>span)){location.hash='trading';return}
+ let h=`${page==='reminders'?'<header class="top"><button data-plus aria-label="Add a to-do or meeting"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button><div class="brand" aria-label="MISSION 2027">MISSION<sup>2027</sup></div><button data-heart aria-label="Show alerts"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.900-8-11a4.500 4.500 0 0 1 8-2.800 4.500 4.500 0 0 1 8 2.800c0 6.100-8 11-8 11z"/></svg></button></header>':`<a class="back" href="#${detail?'trading':'home'}">‹ ${detail?'Days':'Home'}</a>`}<h1>${{progress:'Progress',reminders:'Reminders',profile:'Profile',trading:'Trading',office:'Office work',fitness:'Fitness',spend:'Expenditure'}[page]}</h1><p>${page!=='trading'?sel.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'}):detail?sel.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'}):'<span class="motto">60 days will change your life forever</span>'}</p>`;
  if(page==='trading'){
   const res=(d,id)=>{const e=S.log[d]?.[id];return e?.sent?e.r:''},col=r=>r==='P'?'#16a34ab3':r==='L'?'#dc2626b3':'var(--bg)';
   if(!detail){
-   const days=Array.from({length:60},(_,i)=>key(new Date(2027,0,i+1)));
+   const days=Array.from({length:span},(_,i)=>dkey(i+1)),run=id=>days.slice(0,lastDay(id)).filter(d=>!off(d,id));
    const ring=(name,list,size)=>{const g=list.filter(r=>r==='P').length,l=list.filter(r=>r==='L').length,pg=g/list.length*100,p=(g+l)/list.length*100;return `<div style="text-align:center"><div role="img" aria-label="${name} ${Math.round(p)}% done, ${g} green, ${l} red" style="width:${size}rem;height:${size}rem;margin:auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#16a34a 0 ${pg}%,#dc2626 0 ${p}%,var(--line) 0)"><b style="width:76%;height:76%;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:${size/6}rem">${Math.round(p)}%</b></div><p style="font-size:.8rem">${name}</p></div>`};
    const dep=S.dep??100,pl=days.reduce((t,d)=>t+dayTotal(d),0);
    h+=`<div class="card"><div class="row" style="margin:0;justify-content:space-between"><p>Consistency balance</p><button data-open style="background:#0f8a6d;color:#fff;font-weight:800;font-size:.8rem;padding:.35rem .7rem">DEPOSIT+</button></div><b style="font-size:2.4rem">${usd(Math.round((dep+pl)*100)/100)}</b><p style="color:${pl<0?'#ef4444':'#16a34a'};font-weight:600">P/L ${pl<0?'−':'+'}${usd(Math.abs(pl))}</p><form class="row" data-add="dep" id="depform" hidden><input class="grow" type="number" step="any" name="amt" placeholder="Deposit amount $" aria-label="Deposit amount" required><button>Add</button></form></div>`;
-   const ra=days.map(d=>res(d,'a')),rb=days.map(d=>res(d,'b'));
+   const hit=limitHit(key(new Date()));
+   h+=hit?stopCard:`<div class="card"><h2>Daily loss limit</h2><div class="row"><input class="grow" type="number" inputmode="decimal" min="0" step="any" data-limit value="${+S.limit||''}" placeholder="Amount $" aria-label="Daily loss limit in dollars"><button type="button">Save</button></div><p>${+S.limit>0?'Trading locks for the day once Consistency is down '+usd(+S.limit)+'.':'Leave it empty for no limit.'}</p></div>`;
+   const ra=run('a').map(d=>res(d,'a')),rb=run('b').map(d=>res(d,'b')),shade=(d,id)=>off(d,id)?'#64748bb3':col(res(d,id)),say=(d,id)=>off(d,id)?'no trade':res(d,id)||'open';
    h+=`<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:.25rem">${ring('Regular',ra,5)}${ring('Overall',[...ra,...rb],8.5)}${ring('Consistency',rb,5)}</div>`;
-   h+='<div class="card"><p>Left half is Regular, right half is Consistency.</p><div class="cal">'+days.map((d,i)=>{const x=res(d,'a'),y=res(d,'b');return `<button class="box" data-day="${i+1}" style="background:linear-gradient(90deg,${col(x)} 50%,${col(y)} 50%);${x||y?'color:#fff;text-shadow:0 0 3px #000':''}" aria-label="Day ${i+1}, regular ${x||'open'}, consistency ${y||'open'}">${i+1}</button>`+chain(d).slice(1).map((id,j)=>{const r=res(d,id);return `<button class="box" data-day="${i+1}" data-rec="${j+1}" style="border:2px dashed #f59e0b;background:${col(r)};${r?'color:#fff':''}" aria-label="Day ${i+1} recovery ${j+1}">${i+1}R</button>`}).join('')}).join('')+'</div></div>';
+   h+='<div class="card"><p>Left half is Regular, right half is Consistency. Grey means no trade.</p><div class="cal">'+days.map((d,i)=>{const x=res(d,'a'),y=res(d,'b');return `<button class="box" data-day="${i+1}" style="background:linear-gradient(90deg,${shade(d,'a')} 50%,${shade(d,'b')} 50%);${x||y||off(d,'a')||off(d,'b')?'color:#fff;text-shadow:0 0 3px #000':''}" aria-label="Day ${i+1}, regular ${say(d,'a')}, consistency ${say(d,'b')}">${i+1}</button>`+chain(d).slice(1).map((id,j)=>{const r=res(d,id);return `<button class="box" data-day="${i+1}" data-rec="${j+1}" style="border:2px dashed #f59e0b;background:${col(r)};${r?'color:#fff':''}" aria-label="Day ${i+1} recovery ${j+1}">${i+1}R</button>`}).join('')}).join('')+'</div></div>';
   }else if(hash.startsWith('trading-recovery')){
    const n=+hash.slice(16)||1,id='r'+n,ids=chain(k),at=ids.indexOf(id);
-   if(at<1)h+='<div class="card"><p>No recovery needed for this day.</p></div>';else{
-    const e=S.log[k]?.[id]||{},start=balBefore(dayNo)+dayTotal(k,ids.slice(0,at)),need=Math.max(0,B[dayNo]-start);
-    h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'#f59e0b'}"><h2>Remaining target: ${usd(need)}</h2><p>Balance ${usd(start)}, day goal ${usd(B[dayNo])}</p><div class="row"><button class="grow" data-r="${id}:P" style="${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div><div class="row"><input class="grow" type="number" min="0" step="any" data-v="${id}" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div></div><button class="send" data-send="${id}">Submit</button><p id="msg" role="status"></p>`;
+   if(at<1)h+='<div class="card"><p>No recovery needed for this day.</p></div>';else if(limitHit(k)&&!done(k,id))h+=stopCard;else{
+    const e=S.log[k]?.[id]||{},start=balBefore(dayNo)+dayTotal(k,ids.slice(0,at)),goal=B[step(dayNo,'b')],need=Math.max(0,goal-start);
+    h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'#f59e0b'}"><h2>Remaining target: ${usd(need)}</h2><p>Balance ${usd(start)}, day goal ${usd(goal)}</p><div class="row"><button class="grow" data-r="${id}:P" style="${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div><div class="row"><input class="grow" type="number" min="0" step="any" data-v="${id}" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div></div><button class="send" data-send="${id}">Submit</button><p id="msg" role="status"></p>`;
    }
   }else{
-   const id=hash==='trading-regular'?'a':'b',e=S.log[k]?.[id]||{},live=dayNo===1||done(key(new Date(2027,0,dayNo-1)),'b'),from=live?balBefore(dayNo):B[dayNo-1];
+   const id=hash==='trading-regular'?'a':'b',e=S.log[k]?.[id]||{},st=step(dayNo,id),pd=prevDay(dayNo),live=!pd||done(dkey(pd),'b'),from=live?balBefore(dayNo):B[st-1],name=id==='a'?'Regular':'Consistency';
    h+=`<div class="row">${[['b','day','CONSISTENCY'],['a','regular','REGULAR']].map(([i,l,n])=>`<a class="tab ${i===id?'on':''}" href="#trading-${l}">${n}</a>`).join('')}</div>`;
-   h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'transparent'}"><h2>${id==='a'?'Target: '+usd(regT(sel)):'Target: '+usd(Math.max(0,B[dayNo]-from))}</h2>${id==='b'?`<p>Start ${usd(from)}, day goal ${usd(B[dayNo])}</p><p style="color:#ef4444;font-weight:800">Max loss: ${dayNo===1?'set your own':usd((p=>p?.sent&&p.r==='P'&&p.v?p.v:B[dayNo-1]-B[dayNo-2])(S.log[key(new Date(2027,0,dayNo-1))]?.b))}</p>`:''}<div class="row"><button class="grow" data-r="${id}:P" style="font-weight:800;${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="font-weight:800;${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div>${id==='b'?`<div class="row"><input class="grow" type="number" min="0" step="any" data-v="b" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div>`:''}</div>`;
+   if(st>60)h+=`<div class="card"><p>Your 60 ${name} days are complete.</p></div>`;
+   else if(limitHit(k)&&!done(k,id)&&!off(k,id)&&!(id==='b'&&S.log[k]?.b?.r))h+=stopCard;
+   else if(off(k,id))h+=`<div class="card" style="border:3px solid #64748b"><h2>No trade</h2><p>${name} day ${st} and every target after it moved to the following day.</p></div><div class="card"><h2>Why I didn’t trade</h2><textarea data-why="${id}" placeholder="Write the reason" aria-label="Why I didn’t trade">${esc(e.why)}</textarea><p>Saves as you type.</p></div><div><button class="send quiet" data-notrade="${id}">Undo no trade</button></div>`;
+   else{
+   h+=`<div class="card" style="border:3px solid ${e.sent?col(e.r):'transparent'}"><p>${name} day ${st} of 60</p><h2>${id==='a'?'Target: '+usd(regT(sel)):'Target: '+usd(Math.max(0,B[st]-from))}</h2>${id==='b'?`<p>Start ${usd(from)}, day goal ${usd(B[st])}</p><p style="color:#ef4444;font-weight:800">Max loss: ${st===1?'set your own':usd((p=>p?.sent&&p.r==='P'&&p.v?p.v:B[st-1]-B[st-2])(S.log[dkey(pd)]?.b))}</p>`:''}<div class="row"><button class="grow" data-r="${id}:P" style="font-weight:800;${e.r==='P'?'background:#15803d;color:#fff':'color:#16a34a'}" aria-pressed="${e.r==='P'}">TAKE PROFIT</button><button class="grow" data-r="${id}:L" style="font-weight:800;${e.r==='L'?'background:#b91c1c;color:#fff':'color:#ef4444'}" aria-pressed="${e.r==='L'}">STOP LOSS</button></div>${id==='b'?`<div class="row"><input class="grow" type="number" min="0" step="any" data-v="b" value="${e.v||''}" placeholder="Amount $" aria-label="Amount"></div>`:''}</div>`;
    if(id==='a')h+=`<div class="card"><h2>Journal</h2><textarea data-j="a" placeholder="What did you trade, and how did it go?" aria-label="Journal">${esc(e.note)}</textarea></div>`;
    else h+=note('review','Today’s review','How did the session go?',k);
-   h+=`<button class="send" data-send="${id}">Submit</button><p id="msg" role="status"></p>`;
+   h+=`<button class="send" data-send="${id}">Submit</button><button class="send quiet" data-notrade="${id}">No trade today</button><p id="msg" role="status"></p>`;
+   }
   }
  }
  if(page==='office'){
@@ -263,10 +295,14 @@ function draw(){
   h+=`<div class="card"><h2>Deadlines</h2>${items(list,'work')}<form class="row" data-add="work"><input class="grow" name="text" placeholder="Task" required><input type="date" name="due" value="${iso(k)}" aria-label="Deadline" required><button>Add</button></form></div>`;
  }
  if(page==='fitness'){
-  h+=calendar(d=>S.gym[d]?'✓':'');
-  const plan=PLAN[sel.getDay()],list=BLOCKS[sel.getMonth()%3][plan],wk=Math.min(3,Math.floor((sel.getDate()-1)/7));
-  h+=list?`<div class="card"><h2>${plan}</h2><p>About 1 hour · ${sel.toLocaleString('en',{month:'long'})} plan</p><p><b>${STEPS[wk]}</b></p><p><b>Warm up, 8 min:</b> easy cardio, arm and hip circles, then one or two light sets of your first lift.</p>${list.map(([n,v],i)=>{const on=((S.ex||{})[k]||[]).includes(i);return `<div class="exw"><button type="button" class="row ex${on?' did':''}${struck===i?' now':''}" data-ex="${i}" aria-pressed="${on}" aria-label="${n}, ${v}">${on?'':'<i class="box"></i>'}<span class="grow"><span class="nm">${i+1}. ${n}</span></span><b>${v}</b></button></div>`}).join('')}<p><b>Cool down, 5 min:</b> stretch the muscles you trained.</p><p>Rest 2 min between sets on the first two lifts, 60 to 90 sec on the rest. Use a weight that leaves 1 or 2 reps in the tank, and stop if you feel sharp pain.</p><button class="send" data-gym="${plan}">${S.gym[k]?'✓ Done. Tap to undo':'Mark workout done'}</button></div>`:'<div class="card"><h2>Rest day</h2><p>Recover, stretch or take an easy walk.</p></div>';
-  h+=note('workout','Workout notes','Weights and reps you did',k);
+  const from=moved(sel),shut=closed(sel),run=streak();
+  h+=`<div class="card"><h2 style="margin:0">${run?`🔥 ${run} workout${run>1?'s':''} in a row`:'Finish a workout to start your streak'}</h2></div>`;
+  h+=calendar(d=>{const [y,m,x]=d.split('-'),mv=moved(new Date(y,m-1,x));return S.busy?.[d]?(onSunday(new Date(y,m-1,x))?'→':'–'):S.gym[d]||mv.length&&mv.every(q=>S.gym[key(q)])?'✓':mv.length?'●':''});
+  if(S.busy?.[k])h+=`<div class="card"><h2>Busy day</h2><p>${onSunday(sel)?`${PLAN[sel.getDay()]} moved to Sunday, ${week(sel)[6].toLocaleDateString('en',{month:'short',day:'numeric'})}.`:`Not added to Sunday. Sunday has ${moved(week(sel)[6]).map(x=>PLAN[x.getDay()]).join(' + ')}, chosen from what you trained longest ago.`}</p>${shut?'<p class="alert">This day is closed. It can no longer be changed.</p>':'<button class="send" data-busy>I can go after all</button>'}</div>`;
+  else if(sel.getDay())h+=workoutCard(sel);
+  else h+=from.map(workoutCard).join('')||'<div class="card"><h2>Rest day</h2><p>Recover, stretch or take an easy walk.</p></div>';
+  const nt=note('workout','Workout notes','Weights and reps you did',k);
+  h+=shut?nt.replace('<textarea ','<textarea readonly '):nt;
  }
  if(page==='spend'){
   const ym=iso(key(month)).slice(0,7),list=S.spend.map((x,i)=>[x,i]).filter(([x])=>x.d.startsWith(ym)&&(x.w||'Personal')===who).sort((a,b)=>b[0].d.localeCompare(a[0].d));
@@ -283,14 +319,15 @@ function draw(){
  if(page==='reminders'){
   const a=alerts(),list=l=>l.map(t=>[t,S.work.indexOf(t)]);
   const cards={};
-  cards.trading=`<div class="card"><h2>Trading targets</h2>${a.n<1?`<p>Starts January 1. Day 1: Regular ${usd(regT(new Date(2027,0,1)))}, Consistency ${usd(B[1]-B[0])}.</p>`:a.n>60?'<p>Your 60 days are complete.</p>':a.trade.length?a.trade.map(t=>`<p class="alert">Pending: ${t}</p>`).join(''):'<p>All done for today ✓</p>'}<p><a class="back" href="#trading">Open Trading ›</a></p></div>`;
-  cards.fitness=`<div class="card"><h2>Today’s workout</h2><p class="${a.gym?'alert':''}"><b>${PLAN[new Date().getDay()]}</b>${a.gym||!new Date().getDay()?'':' ✓ logged'}</p><p><a class="back" href="#fitness">Open Fitness ›</a></p></div>`;
+  cards.trading=`<div class="card"><h2>Trading targets</h2>${a.n<1?`<p>Starts January 1. Day 1: Regular ${usd(regT(new Date(2027,0,1)))}, Consistency ${usd(B[1]-B[0])}.</p>`:a.n>a.end?'<p>Your 60 days are complete.</p>':limitHit(key(new Date()))?'<p class="alert">Daily loss limit reached. Trading is locked until tomorrow.</p>':a.trade.length?a.trade.map(t=>`<p class="alert">Pending: ${t}</p>`).join(''):'<p>All done for today ✓</p>'}<p><a class="back" href="#trading">Open Trading ›</a></p></div>`;
+  cards.fitness=`<div class="card"><h2>Today’s workout</h2><p class="${a.gym?'alert':''}"><b>${planName(new Date())}</b>${a.gym||S.busy?.[key(new Date())]||!new Date().getDay()&&!moved(new Date()).length?'':' ✓ logged'}</p><p><a class="back" href="#fitness">Open Fitness ›</a></p></div>`;
   cards.office=`<div class="card"><h2>Office alerts</h2><p class="${a.due.length?'alert':''}">${a.due.length?a.due.length+' due today or overdue':'Nothing due today'}</p>${a.due.length?items(list(a.due),'work'):''}${a.later.length?'<p><b>Coming up</b></p>'+items(list(a.later),'work'):''}<form class="row" data-add="work"><input class="grow" name="text" placeholder="To-do or meeting" aria-label="To-do or meeting" required><input type="date" name="due" value="${iso(key(new Date()))}" aria-label="Date" required><input type="time" name="time" aria-label="Time (optional)"><button>Add</button></form><p>Alerts show when you open the app. Your phone will not ring.</p></div>`;
   const paid=S.spend.filter(x=>x.d===iso(key(new Date()))),sum='AED '+paid.reduce((t,x)=>t+(+x.a||0),0).toFixed(2);
   cards.spend=`<div class="card"><h2>💸 Expenditure</h2><p>${paid.length?paid.length+' added today, '+sum:'Nothing added today.'}</p><p>Made a payment? Add it now.</p><p><a class="back" href="#spend">Add a payment ›</a></p></div>`;
-  h+='<div class="bubbles">'+[['trading','Trading','🤑',a.trade.length,a.trade.length?a.trade.length+' pending':a.n<1?'Starts Jan 1':'All clear'],['fitness','Fitness','🏋️',a.gym?1:0,PLAN[new Date().getDay()]],['office','Office','👨🏻‍💼',a.due.length,a.due.length?a.due.length+' due':'All clear'],['spend','Expense','💸',1,paid.length?sum+' today':'Add payments']].map(([id,name,em,n,sub],i)=>`<div class="slot s${i}"><button class="bubble" data-bub="${id}" aria-expanded="${openBub===id}" style="--c:${colors[id]}"><span aria-hidden="true">${em}</span><b>${name}</b><small>${sub}</small></button>${n?[0,1,2,3].map(j=>`<i class="emo e${j}" aria-hidden="true">${em}</i>`).join(''):''}</div>`).join('')+'</div>'+((openBub==='trading'&&!unlocked?lockCard():cards[openBub])||'<p class="hint">Tap a bubble to see the details.</p>');
+  h+=weekCard()+'<div class="bubbles">'+[['trading','Trading','🤑',a.trade.length,a.trade.length?a.trade.length+' pending':a.n<1?'Starts Jan 1':'All clear'],['fitness','Fitness','🏋️',a.gym?1:0,planName(new Date())],['office','Office','👨🏻‍💼',a.due.length,a.due.length?a.due.length+' due':'All clear'],['spend','Expense','💸',1,paid.length?sum+' today':'Add payments']].map(([id,name,em,n,sub],i)=>`<div class="slot s${i}"><button class="bubble" data-bub="${id}" aria-expanded="${openBub===id}" style="--c:${colors[id]}"><span aria-hidden="true">${em}</span><b>${name}</b><small>${sub}</small></button>${n?[0,1,2,3].map(j=>`<i class="emo e${j}" aria-hidden="true">${em}</i>`).join(''):''}</div>`).join('')+'</div>'+((openBub==='trading'&&!unlocked?lockCard():cards[openBub])||'<p class="hint">Tap a bubble to see the details.</p>');
  }
  if(page==='profile')h+=`<div class="card"><h2>Your details</h2>${[['name','Name'],['goal','My 60-day goal']].map(([f,l])=>`<p>${l}</p><div class="row"><input class="grow" data-p="${f}" value="${esc(S.me?.[f])}" aria-label="${l}"></div>`).join('')}</div>`;
+ if(page==='profile')h+=`<div class="card"><div class="row" style="margin:0"><h2 class="grow" style="margin:0">Dark mode</h2><button type="button" data-dark aria-pressed="${!!S.dark}">${S.dark?'On':'Off'}</button></div></div>`;
  if(page==='spend'&&who==='Company')h+=claimCard();
  badge();
  if(page==='profile')h+=`<div class="card"><h2>Back up my data</h2><p>Copy this and save it in Notes.</p><button class="send" data-copy>Copy my data</button><textarea id="out" readonly aria-label="My backup" hidden></textarea></div><div class="card"><h2>Restore my data</h2><p>This replaces everything in this app.</p><textarea id="in" placeholder="Paste your backup here" aria-label="Paste your backup here"></textarea><button class="send" data-restore>Restore</button></div><p id="bk" role="status"></p>`;
@@ -301,18 +338,89 @@ const workDays=d=>Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).
 const perDay=d=>(+S.me?.salary||0)/workDays(d);
 const regT=d=>+S.me?.salary>0?perDay(d)/3.6725:35;
 const PLAN=['Rest day','Chest and triceps','Back and biceps','Shoulders and legs','Chest and triceps','Back and biceps','Shoulders and legs'];
+// Once today's Consistency loss reaches the user's own limit, no new result can be added until tomorrow.
+const limitHit=d=>+S.limit>0&&d===key(new Date())&&dayTotal(d)<=-S.limit;
+const stopCard='<div class="card" style="border:3px solid #dc2626"><h2>Daily loss limit reached</h2><p>Trading is locked until tomorrow. If you already took another trade, log it tomorrow.</p></div>';
+const week=d=>Array.from({length:7},(_,i)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7+i));
+// Workouts in a row: rest Sundays, today, and busy days still waiting for their Sunday do not break it.
+function streak(){
+ const t=new Date(new Date().setHours(0,0,0,0));let n=0;
+ for(let i=0;i<730;i++){const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-i),k=key(d);if(!d.getDay())continue;if(S.gym[k])n++;else if(i&&!(S.busy?.[k]&&week(d)[6]>=t))break}
+ return n;
+}
+const aed0=n=>'AED '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function weekCard(){
+ const now=new Date(),sum=f=>S.spend.filter(f).reduce((q,x)=>q+(+x.a||0),0);let h='';
+ const line=(h,l,v)=>`<a class="gl" href="#${h}" style="--c:${colors[h]}"><span>${l}</span><b>${v}</b></a>`;
+ if(!now.getDay()){
+  const w=week(now),ks=w.map(key),is=ks.map(iso),res=ks.flatMap(k=>Object.values(S.log[k]||{}).filter(e=>e?.sent&&e.r)),skip=ks.reduce((q,k)=>q+off(k,'a')+off(k,'b'),0),mine=c=>sum(x=>is.includes(x.d)&&(x.w==='Company')===c);
+  h+=`<div class="card"><h2>Your week</h2>${line('fitness','Workouts done',ks.filter((k,i)=>w[i].getDay()&&S.gym[k]).length+' of 6')}${line('trading','Trades logged',res.length+(skip?', '+skip+' no trade':''))}${line('spend','Personal spending',aed0(mine(false)))}${line('spend','Company spending',aed0(mine(true)))}</div>`;
+ }
+ return h;
+}
+// Busy days go to the Sunday ending the same Monday-to-Sunday week. Sunday takes two different workouts at most:
+// the muscle groups trained longest ago, judged only by days before or outside the busy ones so the choice stays put.
+const lastDone=(plan,sun)=>{for(let i=1;i<120;i++){const d=new Date(sun.getFullYear(),sun.getMonth(),sun.getDate()-i),k=key(d);if(PLAN[d.getDay()]===plan&&S.gym[k]&&!(i<7&&S.busy?.[k]))return i}return 999};
+const moved=d=>{
+ if(d.getDay())return [];
+ const seen=new Set();
+ return [6,5,4,3,2,1].map(i=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-i)).filter(x=>{const p=PLAN[x.getDay()];return S.busy?.[key(x)]&&!seen.has(p)&&seen.add(p)})
+  .map(x=>[x,lastDone(PLAN[x.getDay()],d)]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,2).map(x=>x[0]).sort((a,b)=>a-b);
+};
+const onSunday=d=>moved(week(d)[6]).some(x=>key(x)===key(d));
+const planName=d=>S.busy?.[key(d)]?(onSunday(d)?'Moved to Sunday':'Busy day'):moved(d).map(x=>PLAN[x.getDay()]).join(' + ')||PLAN[d.getDay()];
+const closed=d=>new Date(d).setHours(0,0,0,0)<new Date().setHours(0,0,0,0);
+const exercises=src=>BLOCKS[src.getMonth()%3][PLAN[src.getDay()]];
+// A swap stays from the day it was made onwards, so earlier days keep what was really done.
+const shown=(n,d)=>{let c=n;for(const x of S.alt?.[n]||[])if(x.from<=iso(key(d)))c=x.to;return c};
+const ALTS=[
+ [['Flat bench press','Machine chest press','Smith machine flat press'],['Dumbbell bench press','Smith machine flat press','Machine chest press','Dumbbell floor press','Weighted push-ups']],
+ [['Flat dumbbell press','Dumbbell bench press'],['Flat bench press','Machine chest press','Dumbbell floor press','Weighted push-ups']],
+ [['Incline dumbbell press','Incline barbell press','Incline machine press'],['Incline dumbbell press','Incline barbell press','Smith machine incline press','Incline machine press','Feet-raised push-ups']],
+ [['Cable fly','Pec deck'],['Flat dumbbell fly','Pec deck','Cable fly','Resistance band fly']],
+ [['Low-to-high cable fly'],['Incline dumbbell fly','Low-to-high band fly','Pec deck']],
+ [['Weighted or assisted dips'],['Decline dumbbell press','Decline push-ups','Machine dip']],
+ [['Rope pushdown','Straight bar pushdown','Single-arm cable extension'],['Resistance band pushdown','Dumbbell kickback','Straight bar pushdown','Rope pushdown','Lying dumbbell extension']],
+ [['Overhead dumbbell extension','Rope overhead extension','Skull crushers'],['Overhead dumbbell extension','Lying dumbbell extension','Rope overhead extension','EZ bar overhead extension','Skull crushers']],
+ [['Close-grip push-ups','Bench dips','Close-grip bench press'],['Close-grip dumbbell press','Close-grip push-ups','Bench dips','Smith machine close-grip press']],
+ [['Lat pulldown or pull-ups','Pull-ups or assisted pull-ups','Close-grip pulldown','Wide-grip pulldown'],['Neutral-grip pulldown','Assisted pull-up machine','Resistance band pulldown','Underhand pulldown']],
+ [['Barbell row','Seated cable row','Chest-supported row','T-bar row'],['Two-dumbbell row','Seated cable row','Smith machine row','Machine row','Chest-supported row']],
+ [['One-arm dumbbell row'],['One-arm cable row','One-arm machine row','One-arm band row']],
+ [['Straight-arm pulldown'],['Dumbbell pullover','Straight-arm band pulldown','Machine pullover']],
+ [['Back extension'],['Good morning','Superman hold and lift','Dumbbell Romanian deadlift']],
+ [['Face pull','Rear delt fly','Reverse pec deck'],['Bent-over dumbbell rear fly','Resistance band face pull','Reverse pec deck','Cable rear delt fly']],
+ [['Barbell curl','EZ bar curl','Dumbbell curl','Cable curl'],['Standing dumbbell curl','Resistance band curl','Cable curl','EZ bar curl']],
+ [['Incline dumbbell curl','Preacher curl','Concentration curl'],['Machine curl','Spider curl','Seated dumbbell curl','Concentration curl']],
+ [['Hammer curl','Cable rope hammer curl'],['Cross-body hammer curl','Reverse barbell curl','Resistance band hammer curl','Hammer curl']],
+ [['Squat','Hack squat or front squat','Leg press'],['Goblet squat','Smith machine squat','Leg press','Dumbbell squat','Belt squat']],
+ [['Romanian deadlift'],['Dumbbell Romanian deadlift','Good morning','Cable pull-through']],
+ [['Hip thrust'],['Dumbbell glute bridge','Smith machine hip thrust','Cable pull-through']],
+ [['Walking lunge','Bulgarian split squat'],['Dumbbell reverse lunge','Dumbbell step-up','Split squat']],
+ [['Leg curl','Seated leg curl'],['Dumbbell leg curl','Stability ball leg curl','Sliding leg curl']],
+ [['Leg extension'],['Resistance band leg extension','Heel-raised goblet squat','Wall sit squat']],
+ [['Dumbbell shoulder press','Barbell overhead press','Arnold press'],['Machine shoulder press','Smith machine shoulder press','Seated dumbbell press','Landmine press']],
+ [['Lateral raise','Cable lateral raise','Dumbbell lateral raise'],['Machine lateral raise','Resistance band lateral raise','Leaning lateral raise','Seated lateral raise']],
+ [['Standing calf raise','Seated calf raise'],['Dumbbell calf raise','Leg press calf raise','Smith machine calf raise']]];
+const altsFor=(src,i,d)=>{const l=exercises(src),n=l[i][0],used=l.flatMap(([x],j)=>j===i?[x]:[x,shown(x,d)]);return (ALTS.find(a=>a[0].includes(n))?.[1]||[]).filter(x=>!used.includes(x))};
+let openAlt='';
+function swap(src,i,to){const n=exercises(src)[i][0],from=iso(key(sel)),k=key(src);((S.alt||={})[n]=(S.alt[n]||[]).filter(x=>x.from!==from)).push({from,to});S.alt[n].sort((a,b)=>a.from.localeCompare(b.from));if(S.ex?.[k])S.ex[k]=S.ex[k].filter(x=>x!==i)}
+function workoutCard(src){
+ const sk=key(src),plan=PLAN[src.getDay()],shut=closed(sel),dis=shut?' disabled':'',away=sk!==key(sel),wk=Math.min(3,Math.floor((src.getDate()-1)/7));
+ return `<div class="card"><h2>${plan}</h2>${away?`<p><b>Moved from ${src.toLocaleDateString('en',{weekday:'long'})}</b></p>`:''}${shut?'<p class="alert">This day is closed. It can no longer be changed.</p>':''}<p>About 1 hour · ${src.toLocaleString('en',{month:'long'})} plan</p><p><b>${STEPS[wk]}</b></p><p><b>Warm up, 8 min:</b> easy cardio, arm and hip circles, then one or two light sets of your first lift.</p>${exercises(src).map(([o,v],i)=>{const on=(S.ex?.[sk]||[]).includes(i),id=sk+':'+i,n=esc(shown(o,sel)),open=openAlt===id&&!shut;return `<div class="exw"><div class="exl"><button type="button" class="row ex${on?' did':''}${struck===id?' now':''}" data-ex="${i}" data-src="${sk}"${dis} aria-pressed="${on}" aria-label="${n}, ${v}">${on?'':'<i class="box"></i>'}<span class="grow"><span class="nm">${i+1}. ${n}</span></span><b>${v}</b></button>${shut?'':`<button type="button" class="arr" data-more="${id}" aria-expanded="${open}" aria-label="Options for ${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`}</div>${open?`<div class="row altp"><button type="button" class="grow" data-swap="${i}" data-src="${sk}">Alternative exercise</button>${n===esc(o)?'':`<button type="button" class="grow" data-orig="${i}" data-src="${sk}">Back to ${o}</button>`}</div>`:''}</div>`}).join('')}<p><b>Cool down, 5 min:</b> stretch the muscles you trained.</p><p>Rest 2 min between sets on the first two lifts, 60 to 90 sec on the rest. Use a weight that leaves 1 or 2 reps in the tank, and stop if you feel sharp pain.</p>${shut?(S.gym[sk]?'<p><b>✓ Done</b></p>':''):`<button class="send" data-gym="${plan}" data-src="${sk}">${S.gym[sk]?'✓ Done. Tap to undo':'Mark workout done'}</button>${away||S.gym[sk]?'':`<button class="send quiet" data-busy>${sk===key(new Date())?'Busy today':'Busy this day'}</button>`}`}</div>`;
+}
 function alerts(){
  const now=new Date(),d=key(now),t=iso(d),n=Math.round((new Date().setHours(0,0,0,0)-new Date(2027,0,1))/864e5)+1,trade=[];
- if(n>=1&&n<=60){
-  if(!done(d,'a'))trade.push('Regular, '+usd(regT(now)));
-  const prev=n===1||done(key(new Date(2027,0,n-1)),'b'),from=done(d,'b')?balBefore(n)+dayTotal(d):prev?balBefore(n):B[n-1],need=B[n]-from;
+ const end=Math.max(lastDay('a'),lastDay('b')),live=id=>n>=1&&!limitHit(d)&&!off(d,id)&&step(n,id)<=60;
+ if(live('a')&&!done(d,'a'))trade.push('Regular, '+usd(regT(now)));
+ if(live('b')){
+  const st=step(n,'b'),p=prevDay(n),from=done(d,'b')?balBefore(n)+dayTotal(d):!p||done(dkey(p),'b')?balBefore(n):B[st-1],need=B[st]-from;
   if(!done(d,'b'))trade.push(need>.005?'Consistency, '+usd(need):'Consistency, log your result');
   else if(need>.005)trade.push('Consistency, '+usd(need)+' remaining');
  }
  const open=S.work.filter(x=>!x.done).sort((a,b)=>(a.due+(a.time||'')).localeCompare(b.due+(b.time||'')));
  const due=open.filter(x=>x.due<=t),later=open.filter(x=>x.due>t).slice(0,5);
- const gym=now.getDay()!==0&&!S.gym[d]&&!S.day[d]?.workout;
- return {n,trade,due,later,gym,count:trade.length+due.length+(gym?1:0)};
+ const gym=now.getDay()?!S.busy?.[d]&&!S.gym[d]&&!S.day[d]?.workout:moved(now).some(x=>!S.gym[key(x)]);
+ return {n,end,trade,due,later,gym,count:trade.length+due.length+(gym?1:0)};
 }
 function badge(){const a=document.querySelector?.('nav a[href="#reminders"]');if(!a)return;const c=alerts().count;c?a.dataset.n=c:delete a.dataset.n}
 const CATS=['Food','Travel','Fuel','Other'],ICONS={Food:'🍔',Travel:'✈️',Fuel:'⛽',Other:'🛍️',Taxi:'🚕'};
@@ -460,6 +568,7 @@ document.addEventListener('click',e=>{
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to replace my data';return}
   for(const n of ['day','gym','me'])if(!obj(x[n]))x[n]={};if(!Array.isArray(x.todo))x.todo=[];if(!Array.isArray(x.spend))x.spend=[];
   S=x;save();render();$('bk').textContent=failed?'Could not save on this device.':'Your data is restored.';return}
+ if(d.dark!==undefined){S.dark=!S.dark;save();render();return}
  if(d.who){who=d.who;render();return}
  if(d.bub){openBub=openBub===d.bub?'':d.bub;if(openBub!=='trading'){unlocked=false;lockMsg=''}render();return}
  if(d.plus!==undefined){openBub='office';if(location.hash!=='#reminders')location.hash='reminders';render();document.querySelector('form[data-add=work] input')?.focus();return}
@@ -470,8 +579,17 @@ document.addEventListener('click',e=>{
  else if(d.d){sel=new Date(month.getFullYear(),month.getMonth(),+d.d);if(location.hash==='#trading'){location.hash='trading-day';return}}
  else if(d.r){const [id,r]=d.r.split(':'),x=(S.log[k]||={})[id]||={};x.r=x.r===r?'':r;if(!x.r)x.sent=false}
  else if(d.send){const x=S.log[k]?.[d.send];if(!x?.r){$('msg').textContent='Tap TAKE PROFIT or STOP LOSS first.';return}if(d.send!=='a'&&!x.v){$('msg').textContent='Enter the amount first.';return}x.sent=true;save();toast(x.r);location.hash='trading';return}
- else if(d.ex){S.ex=S.ex||{};const a=S.ex[k]||[],n=+d.ex;S.ex[k]=a.includes(n)?a.filter(x=>x!==n):[...a,n];struck=a.includes(n)?-1:n;save();render();struck=-1;return}
- else if(d.gym)S.gym[k]=S.gym[k]?'':d.gym;
+ else if(d.notrade){const x=(S.log[k]||={})[d.notrade]||={};if(!x.off&&x.sent){$('msg').textContent='A result is already saved for this day. Tap it again to clear it first.';return}x.off=!x.off;if(x.off){x.r='';x.v=0}}
+ else if(d.more){openAlt=openAlt===d.more?'':d.more;render();return}
+ else if(d.ex||d.gym||d.swap||d.orig||d.busy!==undefined){
+  if(closed(sel)){render();return}
+  const q=d.src||k,[y,m,x]=q.split('-'),src=new Date(y,m-1,x);
+  if(d.ex){S.ex=S.ex||{};const a=S.ex[q]||[],n=+d.ex;S.ex[q]=a.includes(n)?a.filter(x=>x!==n):[...a,n];struck=a.includes(n)?-1:q+':'+n;save();render();struck=-1;return}
+  if(d.gym)S.gym[q]=S.gym[q]?'':d.gym;
+  else if(d.swap){const i=+d.swap,l=altsFor(src,i,sel);if(l.length)swap(src,i,l[(l.indexOf(shown(exercises(src)[i][0],sel))+1)%l.length])}
+  else if(d.orig)swap(src,+d.orig,exercises(src)[+d.orig][0]);
+  else (S.busy||={})[k]=!S.busy?.[k];
+ }
  else if(d.tick){const [t,i]=d.tick.split(':');S[t][i].done=b.checked}
  else if(d.del){const [t,i]=d.del.split(':');S[t].splice(i,1)}
  else return;
@@ -480,13 +598,15 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  const d=e.target.dataset,k=key(sel);
  if(d.j)((S.log[k]||={})[d.j]||={}).note=e.target.value;
+ else if(d.note==='workout'&&closed(sel)){render();return}
  else if(d.note)(S.day[k]||={})[d.note]=e.target.value;
  else if(d.p)(S.me||={})[d.p]=e.target.value;
+ else if(d.why)((S.log[k]||={})[d.why]||={}).why=e.target.value;
  else if(d.v)((S.log[k]||={})[d.v]||={}).v=Math.abs(+e.target.value)||0;
  else return;
  save();
 });
-document.addEventListener('change',e=>{if(e.target.dataset.p==='salary')render()});
+document.addEventListener('change',e=>{if(e.target.dataset.p==='salary')render();if(e.target.dataset.limit!==undefined){S.limit=Math.abs(+e.target.value)||0;save();render()}});
 // The outlet code belongs to food only.
 document.addEventListener('change',e=>{if(e.target.name!=='c')return;const f=e.target.form?.elements,c=e.target.value;if(!f?.o)return;f.o.hidden=f.o.disabled=c!=='Food';f.t.hidden=f.t.disabled=!['Travel','Taxi','Other'].includes(c);f.o.value=f.t.value=''});
 document.addEventListener('submit',e=>{
@@ -497,7 +617,8 @@ document.addEventListener('submit',e=>{
  x.date=key(sel);if(f.dataset.add==='spend'){x.on=iso(key(new Date()));const o=(x.o||'').trim().toUpperCase();delete x.o;if(o&&x.c==='Food'&&x.w==='Company')x.o=o;const t=(x.t||'').trim();delete x.t;if(t)x.t=t}S[f.dataset.add].push(x);save();render();
 });
 let fade,openBub='';
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+let opened=key(new Date());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const t=key(new Date());if(t!==opened){opened=t;if(!location.hash.startsWith('#trading-')){sel=new Date();month=new Date(sel.getFullYear(),sel.getMonth(),1)}}render()});
 function enter(){const a=$('app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');clearTimeout(fade);fade=setTimeout(()=>a.classList.remove('enter'),1100)}
 function toast(r){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=r==='P'?'🎉 Profit saved':'Loss saved. Stay disciplined';t.style.background=r==='P'?'#15803d':'#b91c1c';document.body.append(t);setTimeout(()=>t.remove(),1800)}
 addEventListener('hashchange',e=>{enter();if(!location.hash.startsWith('#trading-')&&!e.oldURL.includes('#trading-')){sel=new Date();month=new Date(sel.getFullYear(),sel.getMonth(),1)}render();scrollTo(0,0)});
